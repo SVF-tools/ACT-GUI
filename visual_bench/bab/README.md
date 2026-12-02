@@ -1,5 +1,7 @@
 # BaB Explorer
 
+BaB is a method inside the Verification mode, not a separate mode tab. The Verification body selects the search tree from the selected run's method.
+
 Current responsibility: show the search tree of a BaB run as ACT builds it, wave by wave, and replay it afterwards. ACT checkouts with `act.pipeline.gui.bab_gui` (capability `events.bab_nodes`, SVF-tools/ACT main from 22693fb) report every committed BaB wave; the worker records them (`bab.jsonl`) and this module projects them into a tree with node states, per-wave statistics, ACT's terminal record and per-node detail. Older ACT, including the pinned baseline, keeps the summary-only view: observation coverage and ACT's final BaB summary. This module never infers nodes, never controls the search, and never derives a verdict from the tree. See the [parent scope](../README.md), [repository rules](../../AGENTS.md), and the [development task guide](../../docs/README.md#choose-a-development-task).
 
 ## Change Guide
@@ -46,7 +48,7 @@ ACT_GUI_ENGINES=<dir whose active.json selects that checkout> .venv/bin/python -
 npm test
 ```
 
-On the pinned baseline the native tree tests skip and the unsupported path is tested; against ACT main they run real BaB searches (observed verdict and node count equal the unobserved run; every child links to a node solved in its wave; recorded runs serve a tree whose terminal matches the run result). Observable behavior: in the BaB tab a running BaB run grows wave by wave, the replay slider reproduces each committed wave, and selecting a node shows its splits, ACT bound and ReLU stability. These are validation instructions, not a new test result.
+On the pinned baseline the native tree tests skip and the unsupported path is tested; against ACT main they run real BaB searches (observed verdict and node count equal the unobserved run; every child links to a node solved in its wave; recorded runs serve a tree whose terminal matches the run result). Observable behavior: in Verification with Method BaB, a running BaB run grows wave by wave, the replay slider reproduces each committed wave, and selecting a node shows its splits, ACT bound and ReLU stability. These are validation instructions, not a new test result.
 
 ## Reference and Backlog
 
@@ -83,8 +85,9 @@ On the pinned baseline the native tree tests skip and the unsupported path is te
 | BAB-02 | Live tree view with bounded navigation: node-link tree colored by state, split labels, nodes of the shown wave highlighted, wave replay, subtree focus with a node budget | BAB-01, PERF-01 | A running BaB on the 18080 deployment grows wave by wave; replaying a completed run reproduces each wave's state; desktop and 390 px screenshots. PERF-01 thresholds are not measured yet. |
 | BAB-03 | Add supported node actions | BAB-02, VER-04, ACT-05 | An action creates one shared command and shows accepted/applied/rejected independently of graph appearance. |
 | BAB-04 | Search progress and node detail: wave timeline (frontier, solved, proved, lowest node bound), closed share of the split tree, the selected node's splits, bound and ReLU stability per layer | BAB-01 | vitest for layout, replay and series; on a real run the tree, the detail and the timeline agree. |
+| BAB-05 | Keep BaB inside the Verification mode | BAB-02 | 2026-12-02: BaB is a Method of the Verification mode, whose body shows the search tree for a BaB run and the propagation view for a verify_once run (`modes.test.ts`); there is no BaB tab. |
 
-Current status (2026-11-12): BAB-01, BAB-02 and BAB-04 have a first version, verified against SVF-tools/ACT main 22693fb; BAB-03 is not started (ACT exposes no BaB controls). Known limits: per-neuron node bounds are not recorded (only per-layer ranges and ReLU stability); the GUI runs BaB with ACT's pipeline configuration (at most 100 solved nodes, depth 8), so trees stay small; node selection is local to the BaB tab, not part of the workspace selection the assistant reads (AI-03).
+Current status (2026-11-12): BAB-01, BAB-02 and BAB-04 have a first version, verified against SVF-tools/ACT main 22693fb; BAB-03 is not started (ACT exposes no BaB controls). Known limits: per-neuron node bounds are not recorded (only per-layer ranges and ReLU stability); the GUI runs BaB with ACT's pipeline configuration (at most 100 solved nodes, depth 8), so trees stay small; node selection is local to the Verification body, not part of the workspace selection the assistant reads (AI-03).
 
 Design rules. The tree is a read-only projection of committed records: a node exists once ACT names it, and a replay to wave w shows exactly what ACT had committed by then. Node identity is ACT's node_id, never a batch lane. The verdict comes from the run result and the terminal record; an empty frontier, a share or a node count is never shown as one. The closed share splits every node's share equally among its children, so it measures the split tree, not input volume. Layout and focus state belong to the view and never change node identity.
 

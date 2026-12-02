@@ -10,7 +10,7 @@ ACT est natif PyTorch et fonctionne sur CPU ou GPU. Il lit des modèles PyTorch,
 
 ### Essayer en ligne {#try-it-online}
 
-L'**[atelier en ligne d'ACT](https://app.act-online.au)** exécute ACT sur un serveur : un navigateur suffit. Choisissez un modèle, puis **Fuzzing**, **Vérification** ou **BaB**, et observez les résultats d'ACT, les bornes par couche et les contre-exemples.
+L'**[atelier en ligne d'ACT](https://app.act-online.au)** exécute ACT sur un serveur : un navigateur suffit. Choisissez un modèle, puis **Fuzzing** ou **Verification**, ensuite `verify_once` ou **BaB** dans Verification, et observez les résultats d'ACT, les bornes par couche et les contre-exemples.
 
 ### Exécuter en local {#run-it-locally}
 
@@ -44,6 +44,16 @@ python -m act.back_end --verify --onnx model.onnx --vnnlib property.vnnlib --sol
 | `TIMEOUT` | Le budget de temps a été épuisé avant. |
 
 Le fuzzing ne peut que réfuter : une exécution de fuzzing sans contre-exemple se termine en unknown, jamais en certified.
+
+## Utiliser l'atelier en ligne
+
+- **Modes.** Choisissez **Fuzzing** ou **Verification**. Dans Verification, **Method** vaut `verify_once` (une passe correcte du domaine interval, dual ou HybridZ : rapide, mais elle peut finir sur UNKNOWN) ou **BaB** (séparation-évaluation : le problème est découpé jusqu'à ce que chaque partie soit décidée ou que le budget soit épuisé).
+- **Load model.** **VNN-LIB** (par défaut) charge une instance de benchmark ; **Image classifier** construit un modèle à partir d'un classifieur ONNX, d'une image de test MNIST ou CIFAR-10 et d'un eps. La liste **Models** présente les **Examples** d'ACT et vos modèles **Loaded**, du plus récent au plus ancien.
+- **Lot tensoriel.** Dans le panneau **Run**, **Specifications (B)** exécute B spécifications comme un seul lot tensoriel : ACT empile leurs boîtes d'entrée et leurs contrôles de propriété dans un réseau et les traite ensemble. Cela s'applique aux modèles construits à partir d'une source ; les exemples sont à spécification unique et BaB traite une spécification à la fois. Cliquez ensuite sur **Start fuzzing** ou **Start verification**.
+- **Résultats.** Un verdict vaut CERTIFIED, FALSIFIED, UNKNOWN, TIMEOUT ou ERROR (STOPPED pour une exécution arrêtée). UNKNOWN pour `verify_once` signifie que ses bornes correctes étaient trop larges pour prouver la propriété et que le contrôle concret au centre de la boîte n'a trouvé aucune violation : la propriété peut encore être vraie ou violée ; **Try BaB**, **Try fuzzing** et **Try HybridZ** préparent l'exécution suivante.
+- **Run history.** Chaque exécution du modèle sélectionné est conservée. Filtrez par **All**, **Fuzzing** ou **Verification**, sélectionnez une exécution pour réafficher son résultat et exportez-la depuis l'onglet **Records**.
+- **Engine.** **ACT compatibility** indique si l'ACT actif fournit toutes les fonctions appelées par l'atelier ; les fonctionnalités dont les fonctions manquent sont désactivées. **Check compatibility** teste une branche avant de basculer, et le basculement change le moteur pour tous les utilisateurs. Une branche qui diffère de l'amont affiche `SVF-tools/ACT main (<commit>) + changes in N files`.
+- **Anciens modèles.** Un modèle dont l'ACT actif ne sait pas lire le fichier réseau (construit par une ancienne version d'ACT) propose **Rebuild on active ACT**, qui le reconstruit à partir des réglages enregistrés comme un nouveau modèle et conserve l'ancien modèle et ses exécutions.
 
 ---
 

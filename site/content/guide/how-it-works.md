@@ -28,6 +28,8 @@ flowchart TB
 
 Several properties can share one network. Model synthesis merges them into one batched Net with a row per property, and ACT verifies the rows together.
 
+The same tensor-based design supports the online workbench. Input constraints and output property checks are embedded as non-trainable layers. One batched tensor iteration processes B specification instances, with mutation step sizes derived from each feasible range and a shared isotropic scalar or anisotropic per-dimension scale. In ACT-GUI, `verify_once` bounds every specification in a batch in one pass.
+
 ---
 
 ## Verifying an ACT Net

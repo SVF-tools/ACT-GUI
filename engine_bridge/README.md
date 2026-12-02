@@ -8,7 +8,7 @@ Only this scope directly imports ACT. It adapts the pinned engine into neutral r
 
 | Goal / module | Start here | Current output / upper-layer consumer |
 | --- | --- | --- |
-| **engine_session**: ACT discovery, branch staging, API parity checks per capability, version diagnostics, solver probe | [Probe and import guide](engine_session/README.md#change-guide) | EngineInfo / SolverStatus → visual_bench/engine; act_imports stays inside bridge callers. |
+| **engine_session**: ACT discovery, branch staging, ACT compatibility checks per capability, version diagnostics, solver probe | [Probe and import guide](engine_session/README.md#change-guide) | EngineInfo, upstream comparison, SolverStatus → visual_bench/engine; act_imports stays inside bridge callers. |
 | **model_spec**: source discovery, ACT net building, graph/spec description | [Loading and description guide](model_spec/README.md#change-guide) | ModelDescription, BuiltNet, source/sample descriptions → visual_bench/model_spec. |
 | **execution**: verification/BaB invocation, fuzz options/observations, method eligibility | [Invocation guide](execution/README.md#change-guide) | RunOutcome / FuzzOutcome → run worker; supported methods → ModelService. |
 | **inspection**: propagation records during verify_once; interval layer states as fallback | [Inspection guide](inspection/README.md#change-guide) | Propagation records → run record, LayerStates → sealed layers.json; both read by visual_bench/analysis. |

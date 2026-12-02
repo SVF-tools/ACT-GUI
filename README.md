@@ -4,19 +4,20 @@
   <img src="./docs/assets/fuzzingGuide.gif" alt="ACT-GUI fuzzing walkthrough" width="900">
 </p>
 
-ACT-GUI is the visual workbench for [ACT](https://github.com/SVF-tools/ACT), a testing and verification framework for neural networks. ACT computes bounds, counterexamples and verdicts; ACT-GUI loads networks and specifications, runs ACT, shows each run as it happens, and keeps every result as a record you can inspect and export.
+ACT-GUI is the visual workbench for [ACT](https://github.com/SVF-tools/ACT), a testing and verification framework for neural networks. ACT computes bounds, counterexamples and verdicts; ACT-GUI loads networks and specifications, runs ACT's fuzzing and verification on one specification or on a tensor batch of many, shows each run as it happens, and keeps every result as a record you can inspect and export.
 
 **Online (v0.1):** the website and user guide are at [act-online.au](https://act-online.au); the hosted workbench is at [app.act-online.au](https://app.act-online.au).
 
 ## Highlights
 
 - **Models and specifications:** load VNN-LIB benchmarks or ONNX image classifiers, then inspect the network graph, the specification, and image inputs with their perturbation bounds.
-- **Verification:** run ACT's interval, dual and HybridZ domains or branch-and-bound (BaB) with their settings; verdicts and counterexamples always come from ACT.
+- **Verification:** one Verification mode runs ACT's `verify_once` (interval, dual or HybridZ domain) or branch-and-bound (BaB) with their settings; verdicts and counterexamples always come from ACT, and an UNKNOWN verdict says why and what to try next.
 - **Propagation:** drill down from the network to a layer to a single neuron, with the run's per-neuron bounds, stability and relaxation, live or in replay.
 - **BaB search tree:** watch the tree grow wave by wave, then replay it and inspect any node.
 - **Fuzzing:** watch mutated inputs live; pause, resume, stop or retune a running fuzzer; save counterexamples.
+- **Tensor batches:** fuzz or verify B specifications as one tensor batch, ACT's tensor-based approach ([ASE 2026](https://arxiv.org/abs/2606.25239)): input constraints and property checks become layers of the network, so one batched iteration processes every specification.
 - **Records:** every run keeps its settings, events and artifacts under integrity checks; export a run, a counterexample, or a reproduction snapshot with ACT's errors and warnings.
-- **Engine:** switch ACT between branches of any fork, with API checks that turn off what a branch does not support, and add a Gurobi license.
+- **Engine:** switch ACT between branches of any fork, with compatibility checks that turn off what a branch does not support and a comparison with upstream SVF-tools/ACT main, and add a Gurobi license.
 
 On an ACT checkout without the newer GUI API, the workbench falls back to interval layer states, the final BaB summary, and fuzzing without live control. Not yet available: BaB node controls, per-neuron bounds of BaB nodes, geometry beyond interval boxes, and a real AI provider (the assistant uses a deterministic fake provider).
 

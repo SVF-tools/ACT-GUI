@@ -15,6 +15,10 @@ Roadmap dependencies below are not a file-edit sequence. A feature may reuse a c
 
 Task dependencies are prerequisites for acceptance, not code-import directions. Developers may build against explicitly labeled fixtures before engine work lands; a fixture alone cannot complete a real ACT integration task. No duration or staffing-throughput estimate is assumed.
 
+## Review fixes, 2026-12-02
+
+The 2026-12-02 GUI review and SVF-tools/ACT-GUI#5 added WS-06, MSV-10, VER-21, VER-22, VER-23, BAB-05 and ES-08: one Verification mode with `verify_once` and BaB, run-time tensor batches, run history across all methods, UNKNOWN guidance, and ACT compatibility wording with an upstream comparison. The catalog baseline moved to SVF-tools/ACT main `6831c11` with regenerated image nets (issue #5); ACT-12 holds the two ACT fixes these runs need.
+
 ## Bootstrap
 
 | ID | Owner | Task | Depends on | Completion evidence |
@@ -29,16 +33,16 @@ BASE-02 does not wait for ACT; only BASE-03 needs the pinned engine. Development
 
 | Module | Owner | Task IDs | Detailed plan |
 | --- | --- | --- | --- |
-| visual_bench/workspace | C | WS-01, WS-02, WS-03, WS-04, WS-05 | [README](../visual_bench/workspace/README.md) |
-| visual_bench/model_spec | C | MSV-01, MSV-02, MSV-03, MSV-04, MSV-05, MSV-06, MSV-07, MSV-08 (input provenance views) | [README](../visual_bench/model_spec/README.md) |
-| visual_bench/verification | B | VER-01, VER-02, VER-03, VER-04, VER-07 (stop, verdict banner), VER-11 (counterexample save/export), VER-12 (run diagnostics, reproduction snapshot), VER-16 (fuzz worker control channel), VER-17 (BaB tree recording), VER-19 (counterexample against input provenance) | [README](../visual_bench/verification/README.md) |
-| visual_bench/fuzzing | B (service), C (views) | VER-06, VER-07 (saved counterexamples), VER-15 (option schema and live controls) | [README](../visual_bench/fuzzing/README.md) |
-| visual_bench/engine | B | VER-05, VER-08 (ACT branch switching), VER-09 (capability gating), VER-10 (user-entered repositories) | [README](../visual_bench/engine/README.md) |
-| visual_bench/bab | C | BAB-01, BAB-02, BAB-03, BAB-04 | [README](../visual_bench/bab/README.md) |
+| visual_bench/workspace | C | WS-01, WS-02, WS-03, WS-04, WS-05, WS-06 | [README](../visual_bench/workspace/README.md) |
+| visual_bench/model_spec | C | MSV-01, MSV-02, MSV-03, MSV-04, MSV-05, MSV-06, MSV-07, MSV-08 (input provenance views), MSV-09 (VNN-LIB query rows), MSV-10 (run-time tensor batch) | [README](../visual_bench/model_spec/README.md) |
+| visual_bench/verification | B | VER-01, VER-02, VER-03, VER-04, VER-07 (stop, verdict banner), VER-11 (counterexample save/export), VER-12 (run diagnostics, reproduction snapshot), VER-16 (fuzz worker control channel), VER-17 (BaB tree recording), VER-19 (counterexample against input provenance), VER-21 (run-time tensor batch), VER-22 (one Verification mode, history and UNKNOWN guidance) | [README](../visual_bench/verification/README.md) |
+| visual_bench/fuzzing | B (service), C (views) | VER-06, VER-07 (saved counterexamples), VER-15 (option schema and live controls), VER-21 (tensor batch) | [README](../visual_bench/fuzzing/README.md) |
+| visual_bench/engine | B | VER-05, VER-08 (ACT branch switching), VER-09 (capability gating), VER-10 (user-entered repositories), VER-23 (compatibility wording and upstream comparison) | [README](../visual_bench/engine/README.md) |
+| visual_bench/bab | C | BAB-01, BAB-02, BAB-03, BAB-04, BAB-05 (merged Verification mode) | [README](../visual_bench/bab/README.md) |
 | visual_bench/analysis | D | ANA-01, ANA-02, ANA-03 | [README](../visual_bench/analysis/README.md) |
 | visual_bench/assistant | B | AI-01, AI-02, AI-03, AI-04 | [README](../visual_bench/assistant/README.md) |
 | visual_bench/records | B | REC-01, REC-02, REC-03, REC-04, REC-05 (fuzz command receipts), REC-06 (BaB tree log) | [README](../visual_bench/records/README.md) |
-| engine_bridge/engine_session | B | ES-01, ES-02, ES-03, ES-04, ES-05, ES-06, ES-07 | [README](../engine_bridge/engine_session/README.md) |
+| engine_bridge/engine_session | B | ES-01, ES-02, ES-03, ES-04, ES-05, ES-06, ES-07, ES-08 (upstream comparison) | [README](../engine_bridge/engine_session/README.md) |
 | engine_bridge/model_spec | B | MSB-01, MSB-02, MSB-03, MSB-04, MSB-05, MSB-06, MSB-07 (moved to workbench) | [README](../engine_bridge/model_spec/README.md) |
 | engine_bridge/execution | B | EXE-01, EXE-02, EXE-03, EXE-04, EXE-05, EXE-06, EXE-07 | [README](../engine_bridge/execution/README.md) |
 | engine_bridge/inspection | A | INSP-01, INSP-02, INSP-03 | [README](../engine_bridge/inspection/README.md) |
@@ -76,6 +80,7 @@ A owns ACT public-interface and scientific-semantics work. BASE-01 produces the 
 | ACT-08 | A | Public fuzz option metadata, start/step/change/end records and `FuzzControl` pause/resume/stop/update at batch boundaries (branch `act-gui-match`) | ES-07, EXE-07, VER-15/16 | ACT-06 | GUI native `execution/test_fuzz_control.py` compares observation with the legacy path, verifies updates while paused and stop reasons; `test_fuzz_worker.py` checks both pipe and SIGTERM stop. Capability remains optional on the pinned baseline. |
 | ACT-11 | A | A VNN-LIB property's verdict over every query: `synthesize_models_and_seeds_from_specs(cd_group="shape")` stacks queries whose `UNSAFE_LINEAR` row counts differ (each lane repeats its own first row); `create_specs_from_paths` enumerates inputs read only through `Cast` to an integer type (cctsdb_yolo_2023's patch position) as cases of the static remainder network; interval `ARG_EXTREMUM` bounds the candidate index range; act2torch keeps lanes aligned through unit-batch `GATHER`/`TRANSPOSE`; HybridZ concatenates lane by lane (branch `feat/vnncomp2026-instance-queries`, ACT PR #143 on PR #142; merged into `act-gui-integration`) | MSB-08, EXE-09, VER-20 | BASE-03 | ACT CI checks pass on the branch (2026-11-16: act2torch, NetFactory interval, GUI self-checks, the pipeline verify/fuzz VNN-LIB categories with soundness validation); cctsdb patch-1 `idx_00559_0` unsat and patch-3 `idx_05840_0` sat through ACT's runner and the bridge, as in the VNN-COMP 2026 results; ACC instance_1 certifies all 38 queries. Not merged upstream yet. |
 | ACT-10 | A | Correct SafeNLP catalogue metadata: 30-128-2 ReLU MLPs on 30-d sentence embeddings, not Transformer token models (ACT PR #140). Dataset text and reconstruction belong to MSV-08 in ACT-GUI; no ACT provenance interface is needed. | MSV-08 | BASE-03 | Metadata correction only; workbench data-reader and reconstruction checks live in `visual_bench/model_spec/provenance.py`. |
+| ACT-12 | A | GUI run failures: `ACTFuzzer` crashed writing its report with `coverage_strategy="BestInputCov"`, and `bab_run_config` accepted BaB settings that CLIMB rejects once the run starts. Branch `fix/gui-run-failures` takes the uncovered-neuron summary from GlobalCov and applies `validate_climb_config`. | VER-15, VER-18 | ACT-08, ACT-09 | 2026-12-02: `c13fb0f` and `5d0abc2` on upstream `6831c11`, merged into `act-gui-integration` (`c6835ab`); no upstream PR yet. On that engine `test_fuzz_hyperparameters_reach_act_and_invalid_ones_are_rejected` passes (it fails on the pinned `6831c11` until the fix is upstream), and `bab_climb_enabled` with the `lp` tier returns 422 `invalid_bab_options` before a run is created. |
 
 Each ACT task completes either with a linked ACT issue/PR whose tested commit becomes the new pinned GUI baseline, or with BASE-01 evidence that the current baseline already provides the capability (closed with no ACT change). Keep the GUI baseline pinned; do not silently track ACT main. Switching to another branch in the Engine tab (VER-08) is an explicit, recorded user choice and does not move the pinned baseline.
 
@@ -127,7 +132,7 @@ Recorded 2026-11-03 against ACT `deff2fb0c031` (branch CLIMB, tracked tree clean
 | WS-05 | Implemented | Visit history on the same map: per-country visit totals persisted in `presence.json` next to the records root, `GET /api/presence/history` (pytest `visual_bench/workspace`). |
 | MSV-01 | First version | Model list, SVG DAG, spec and layer detail on real data; image-shaped specs render as images with sampled perturbations. MSV-02 renderer evaluation and MSV-03 drafts not started. |
 | ANA-01 | First version | Stepper over recorded layer states, before/after bars, value selection. ANA-02: interval-box 2-D projection only. ANA-03 not started. |
-| BAB-01, BAB-02, BAB-04 | First version | 2026-11-12: `GET /api/runs/{id}/bab` and `/bab/nodes/{node_id}` project the recorded waves (`visual_bench/bab/tree.py`); the BaB tab shows the tree growing per committed wave, wave replay, subtree focus, wave timeline and node detail (splits, ACT bound, ReLU stability per layer). Older ACT keeps coverage and the final summary. BAB-03 (node actions) not started: ACT exposes no BaB controls. |
+| BAB-01, BAB-02, BAB-04 | First version | 2026-11-12: `GET /api/runs/{id}/bab` and `/bab/nodes/{node_id}` project the recorded waves (`visual_bench/bab/tree.py`); the Verification mode shows the BaB method's tree growing per committed wave, wave replay, subtree focus, wave timeline and node detail (splits, ACT bound, ReLU stability per layer). Older ACT keeps coverage and the final summary. BAB-03 (node actions) not started: ACT exposes no BaB controls. |
 | AI-01 | First version | Frozen context, typed evidence, deterministic fake provider, cited ids must resolve. AI-02 needs a real provider (not configured). |
 | EXE-04, VER-06 | First version | ACTFuzzer as run method `fuzz` on every catalog model (`engine_bridge/execution/fuzz.py`, worker progress pipe, `fuzz.progress` SSE events, sealed `fuzzing.json`, `GET /api/runs/{id}/fuzzing`, Fuzzing tab with live timeline, strategies, and counterexamples). Progress relies on ACTFuzzer's private `_print_progress`; no public ACT observer exists. Fuzzing reports `falsified` or `unknown`, never `certified`. |
 | ES-04, VER-05 | First version | Gurobi probe in a subprocess (`engine_bridge/engine_session/session.py`), license upload/remove/status API and the Engine tab; uploaded license stored 0600 and passed to run workers. Current methods do not use Gurobi. |

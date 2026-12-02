@@ -10,7 +10,7 @@ ACT 原生基于 PyTorch，可在 CPU 或 GPU 上运行。它读取 PyTorch 模�
 
 ### 在线试用
 
-**[ACT 在线工作台](https://app.act-online.au)** 在服务器上运行 ACT，你只需要一个浏览器。选择模型，再选择**模糊测试**、**验证**或 **BaB**，即可查看 ACT 的结果、逐层上下界和反例。
+**[ACT 在线工作台](https://app.act-online.au)** 在服务器上运行 ACT，你只需要一个浏览器。选择模型，再选择 **Fuzzing** 或 **Verification**，然后在 Verification 中选择 `verify_once` 或 **BaB**，即可查看 ACT 的结果、逐层上下界和反例。
 
 ### 在本地运行
 
@@ -44,6 +44,16 @@ python -m act.back_end --verify --onnx model.onnx --vnnlib property.vnnlib --sol
 | `TIMEOUT` | 时间预算先用完了。 |
 
 模糊测试只能证伪：没有找到反例的模糊测试运行结论为 unknown，绝不会是 certified。
+
+## 使用在线工作台
+
+- **模式。** 选择 **Fuzzing** 或 **Verification**。在 Verification 中，**Method** 可选 `verify_once`（对 interval、dual 或 HybridZ 抽象域做一次可靠传播：速度快，但可能得到 UNKNOWN）或 **BaB**（分支定界：不断拆分问题，直到每一部分都被判定或预算用完）。
+- **加载模型。** **VNN-LIB**（默认）加载基准实例；**Image classifier** 用 ONNX 分类器、一张 MNIST 或 CIFAR-10 测试图片和 eps 构建模型。**Models** 列表分为 ACT 的 **Examples** 和你加载的 **Loaded**，后者按时间从新到旧排列。
+- **张量批。** 在 **Run** 面板中，**Specifications (B)** 让 B 个规约作为一个张量批运行：ACT 把它们的输入盒和性质检查堆叠进同一个网络，一起处理。它适用于从源构建的模型；示例只有一个规约，BaB 每次只运行一个规约。设置好后点击 **Start fuzzing** 或 **Start verification**。
+- **结果。** 结论为 CERTIFIED、FALSIFIED、UNKNOWN、TIMEOUT 或 ERROR（手动停止的运行显示 STOPPED）。`verify_once` 的 UNKNOWN 表示它的可靠上下界过于宽松，无法证明性质，且盒中心的具体检查没有发现违例，因此性质仍可能成立，也可能被违反；**Try BaB**、**Try fuzzing** 和 **Try HybridZ** 会为下一次运行设置好面板。
+- **运行历史。** 所选模型的每一次运行都会保留。可按 **All**、**Fuzzing** 或 **Verification** 筛选，选中一条即可重新查看结果，并可在 **Records** 标签页导出。
+- **引擎。** **ACT compatibility** 说明当前 ACT 是否提供了工作台调用的全部函数；缺少函数的功能会被关闭。**Check compatibility** 在切换前测试某个分支，而切换会改变所有用户使用的引擎。与上游不同的分支会显示 `SVF-tools/ACT main (<commit>) + changes in N files`。
+- **旧模型。** 如果当前 ACT 无法读取某个模型的网络文件（由旧版 ACT 构建），会出现 **Rebuild on active ACT**：按记录的设置重建为一个新模型，旧模型及其运行保持不变。
 
 ---
 

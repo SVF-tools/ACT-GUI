@@ -14,6 +14,8 @@ ACT peut prouver une propriété, chercher un contre-exemple ou contrôler un au
 
 ## Vérification {#verification}
 
+Dans l'atelier en ligne, **Verification** est un seul mode avec deux méthodes : `verify_once` et **BaB**. `verify_once` effectue une passe abstraite correcte et peut renvoyer `UNKNOWN` lorsque ses bornes sont trop larges. BaB découpe le problème jusqu'à ce que chaque partie soit décidée ou que le budget de temps ou de nœuds soit épuisé. La méthode reste dans le panneau Run de Verification, sans onglet BaB séparé.
+
 La vérification en une passe propage les bornes une seule fois et décide la propriété à partir d'elles.
 
 ```bash
