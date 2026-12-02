@@ -10,7 +10,7 @@ Choose the owner of the behavior, then follow the linked module guide for files 
 
 | Goal / module | Current responsibility and entry guide | Neighbor handoff |
 | --- | --- | --- |
-| **workspace** | [Selection, modes, layout, theme, tour](workspace/README.md#change-guide) | Passes selection to views; its only HTTP route is the online-visitor heartbeat. |
+| **workspace** | [Selection, modes, layout, theme, tour](workspace/README.md#change-guide) | Passes selection to views; its only HTTP routes are the online-visitor heartbeat and visit history. |
 | **model_spec** | [Load models and inspect graph/spec/input images](model_spec/README.md#change-guide) | Provides model ID, verified path, supported methods to verification; source adaptation goes through bridge model_spec. |
 | **verification** | [Start/stop runs, supervise workers, expose lifecycle/SSE](verification/README.md#change-guide) | Accepts RunRequest; returns run_id/RunOut; persists results through records. |
 | **fuzzing** | [Options, live images, saved counterexamples and export](fuzzing/README.md#change-guide) | Uses verification lifecycle; provides runner.py and FuzzLive; serves FuzzingOut. |
@@ -105,6 +105,7 @@ These are commands to run, not a claim that a new test run occurred. ACT-backed 
 | [schemas.py](schemas.py) | Re-exports module schemas and lists WIRE_MODELS for generation. |
 | [wire.py](wire.py), [errors.py](errors.py), [config.py](config.py) | Wire primitives, application errors, paths/settings. Input-sized vectors above `engine_bridge.contracts.DISPLAY_VALUES` (3x224x224 values) are omitted from browser responses; records and model files keep them for save and export. |
 | [app.tsx](app.tsx), [main.tsx](main.tsx) | Browser composition, shared selection, QueryClientProvider. |
+| [vite.config.ts](vite.config.ts), [tsconfig.json](tsconfig.json) | Browser dev server (proxies `/api` to the service), production build into `dist/web`, vitest and TypeScript settings; the root `package.json` scripts run them on this directory. |
 | [generated/wire.ts](generated/wire.ts) | Generated browser wire types. |
 | [conftest.py](conftest.py), [testing.py](testing.py) | Shared service test fixtures and helpers. |
 
