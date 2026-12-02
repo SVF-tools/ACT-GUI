@@ -25,6 +25,11 @@ def router(models: ModelService) -> APIRouter:
         summary, created = models.rebuild(model_id)
         return JSONResponse(summary.model_dump(), status_code=201 if created else 200)
 
+    @r.post("/models/{model_id}/batch", response_model=S.ModelSummary, status_code=201)
+    def batch_model(model_id: str, body: S.BatchRequest) -> JSONResponse:
+        summary, created = models.batch(model_id, body.size)
+        return JSONResponse(summary.model_dump(), status_code=201 if created else 200)
+
     # Instances without recorded text omit `text`, so a listed instance can still be sent back as a load source.
     @r.get("/sources", response_model=S.SourcesOut, response_model_exclude_none=True)
     def sources() -> S.SourcesOut:

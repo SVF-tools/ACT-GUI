@@ -20,14 +20,13 @@ export function RebuildNotice({ model, message, onRebuilt }: {
   useEffect(() => { void client.invalidateQueries({ queryKey: keys.models(), exact: true }); }, [client, model.model_id]);
   return (
     <div className="banner warn">
-      <div><b>This ACT engine cannot load {model.model_id}.</b> It was built on {builtWithLabel(model.built_with)}; the active
-        engine reads its net file differently.</div>
+      <div><b>{model.title ?? model.model_id} was built by an ACT version whose net file the active ACT cannot read.</b></div>
       <div className="mono muted">{message}</div>
       <div className="bannerrow">
-        <span>Rebuilding runs the same source settings through the active engine and loads the result as a new model; the old one and its runs stay as they are.</span>
+        <span>Rebuild it from its recorded source settings on the active ACT. The rebuilt model gets a new id; the old model and its runs stay unchanged.</span>
         <button className="primary" disabled={rebuild.isPending}
           onClick={() => rebuild.mutate(model.model_id, { onSuccess: onRebuilt })}>
-          {rebuild.isPending ? "Rebuilding through ACT…" : "Rebuild on this engine"}
+          {rebuild.isPending ? "Rebuilding through ACT…" : "Rebuild on active ACT"}
         </button>
       </div>
       {rebuild.error && <div className="error">{rebuild.error.message}</div>}

@@ -1,5 +1,4 @@
 import { useEngine } from "./hooks";
-import { sourceLabel } from "./EngineSourcePanel";
 
 export function EngineBadge() {
   const q = useEngine();
@@ -10,7 +9,8 @@ export function EngineBadge() {
   return (
     <span className={!e.usable ? "badge bad" : warn ? "badge warn" : "badge good"}
       title={[...e.diagnostics.map((d) => `${d.severity}: ${d.message}`), `torch ${e.torch}, CUDA ${e.cuda_available}`].join("\n")}>
-      ACT {e.commit?.slice(0, 8) ?? "?"} · {!e.usable ? "unavailable" : warn ? "check diagnostics" : sourceLabel(e.source)}
+      ACT {e.commit?.slice(0, 8) ?? "?"} · {!e.usable ? "unavailable" : warn ? "check diagnostics"
+        : branch ? `${e.source.remote}/${e.source.branch}` : "pinned baseline"}
     </span>
   );
 }

@@ -60,6 +60,14 @@ def list_branches(url: str) -> tuple[str, ...]:
     return tuple(sorted(line.split("refs/heads/", 1)[1] for line in out.splitlines() if "refs/heads/" in line))
 
 
+def compare_upstream(checkout: Path, url: str) -> tuple[str, list[str]]:
+    """Compare a staged HEAD's tree with upstream main without requiring shared history."""
+    _git("fetch", "-q", "--depth", "1", url, "refs/heads/main", cwd=checkout)
+    commit = _git("rev-parse", "FETCH_HEAD", cwd=checkout).strip()
+    paths = _git("diff", "--name-only", "--no-renames", "-z", commit, "HEAD", "--", cwd=checkout)
+    return commit, paths.split("\0")[:-1]
+
+
 def fetch_checkout(url: str, branch: str, engines_root: Path, assets_root: Path) -> Checkout:
     """Stage the current head of url's branch (reusing an existing checkout of the same commit)."""
     if branch not in list_branches(url):

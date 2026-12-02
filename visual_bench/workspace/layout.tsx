@@ -6,7 +6,7 @@ export function ContextBar({ sel }: { sel: Selection }) {
       <Ctx label="model" value={sel.modelId} />
       <Ctx label="run" value={sel.runId} />
       <Ctx label="layer" value={sel.layerId} />
-      <Ctx label="index" value={sel.neuron} />
+      <Ctx label="neuron" value={sel.neuron} />
     </div>
   );
 }

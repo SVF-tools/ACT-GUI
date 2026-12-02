@@ -92,11 +92,13 @@ export type TMs1 = number
 export type Unresolved1 = number
 export type Wave1 = number
 export type Waves = BabWaveOut[]
+export type Size = number
 export type Branch = (string | null)
 export type Commit = (string | null)
 export type Kind4 = ("baseline" | "branch")
 export type Remote = (string | null)
 export type Availability1 = ("available" | "pending" | "not_recorded" | "unsupported")
+export type Label = string
 export type Name1 = string
 export type Source = string
 export type Dataset = string
@@ -144,6 +146,11 @@ export type Commit2 = (string | null)
 export type Kind5 = ("baseline" | "branch")
 export type Remote2 = (string | null)
 export type SwitchedAt = (string | null)
+export type Branch2 = string
+export type ChangedFiles = string[]
+export type Commit3 = string
+export type ComparedAt = string
+export type Remote3 = string
 export type Url1 = (string | null)
 export type Torch = (string | null)
 export type TrackedChanges = (boolean | null)
@@ -153,14 +160,14 @@ export type Name2 = string
 export type Url2 = string
 export type CustomAllowed = boolean
 export type Remotes = EngineRemoteOut[]
-export type Branch2 = (string | null)
-export type Remote3 = (string | null)
+export type Branch3 = (string | null)
+export type Remote4 = (string | null)
 export type Url3 = (string | null)
 export type Code1 = string
 export type Message1 = string
 export type Retryable = boolean
 export type Kind6 = ("layer_state" | "run_result" | "spec" | "coverage")
-export type Label = string
+export type Label1 = string
 export type LayerId2 = (number | null)
 export type Neuron1 = (number | null)
 export type RefId = string
@@ -288,7 +295,7 @@ export type Version = string
 export type Tolerance = number
 export type Distance = number
 export type ExampleId = string
-export type Label1 = (number | null)
+export type Label2 = (number | null)
 export type Split = (string | null)
 export type Text1 = string
 export type Anchor = (number[] | null)
@@ -298,7 +305,7 @@ export type Family = string
 export type FamilyIndex = number
 export type FamilyTitle = string
 export type Key = string
-export type Label2 = (number | null)
+export type Label3 = (number | null)
 export type MatchDetail = string
 export type MatchStatus = ("verified" | "aligned" | "unmatched")
 export type Modality = "text"
@@ -376,6 +383,7 @@ export type Thresholds = ((number | ("Infinity" | "-Infinity" | "NaN"))[] | null
 export type TrueClass1 = (number | null)
 export type Sha256 = string
 export type ActPath = string
+export type CreatedAt = (string | null)
 export type Description4 = string
 export type EngineCheck = (("same_commit" | "loads" | "load_failed" | "unchecked") | null)
 export type Methods = ("interval" | "bab" | "fuzz")[]
@@ -385,6 +393,7 @@ export type Nodes1 = (number | null)
 export type Status5 = string
 export type Sha2561 = string
 export type Source2 = ("catalog" | "vnnlib" | "torch")
+export type Title1 = (string | null)
 export type ModelId3 = string
 export type Neighbours = InputNeighbourOut[]
 export type Row2 = number
@@ -494,7 +503,7 @@ export type Bab = ({
 } | null)
 export type ClientRequestId = (string | null)
 export type CounterexampleSavedAt = (string | null)
-export type CreatedAt = string
+export type CreatedAt1 = string
 export type Domain3 = (("interval" | "dual" | "hybridz") | null)
 export type FinishedAt = (string | null)
 export type LastSeq = number
@@ -530,10 +539,10 @@ export type ModelId6 = string
 export type TimeBudgetS1 = number
 export type Dataset3 = string
 export type Index2 = number
-export type Label3 = number
+export type Label4 = number
 export type Pixels = number[]
 export type Shape6 = number[]
-export type Size = number
+export type Size1 = number
 export type Index3 = number
 export type Content = string
 export type LicenseFingerprint = (string | null)
@@ -568,6 +577,7 @@ BabSharesOut?: BabSharesOut
 BabTerminalOut?: BabTerminalOut
 BabTreeOut?: BabTreeOut
 BabWaveOut?: BabWaveOut
+BatchRequest?: BatchRequest
 BuiltWithOut?: BuiltWithOut
 CapabilityOut?: CapabilityOut
 ClassifierSourceOut?: ClassifierSourceOut
@@ -648,6 +658,7 @@ SolverLicenseUpload?: SolverLicenseUpload
 SolverStatusOut?: SolverStatusOut
 SourcesOut?: SourcesOut
 TextVariantOut?: TextVariantOut
+UpstreamDiffOut?: UpstreamDiffOut
 VerifyDefaults?: VerifyDefaults
 VnnlibBenchmarkOut?: VnnlibBenchmarkOut
 VnnlibInstanceOut?: VnnlibInstanceOut
@@ -846,6 +857,15 @@ unresolved: Unresolved1
 wave: Wave1
 }
 /**
+ * POST /api/models/{model_id}/batch: the model's source as one tensor batch of `size` specifications (input rows).
+ *
+ * This interface was referenced by `ActGuiWire`'s JSON-Schema
+ * via the `definition` "BatchRequest".
+ */
+export interface BatchRequest {
+size: Size
+}
+/**
  * The ACT engine a model was built on: its commit and where that code came from.
  *
  * This interface was referenced by `ActGuiWire`'s JSON-Schema
@@ -863,6 +883,7 @@ remote?: Remote
  */
 export interface CapabilityOut {
 availability: Availability1
+label: Label
 name: Name1
 source: Source
 }
@@ -962,7 +983,19 @@ commit?: Commit2
 kind: Kind5
 remote?: Remote2
 switched_at?: SwitchedAt
+upstream?: (UpstreamDiffOut | null)
 url?: Url1
+}
+/**
+ * This interface was referenced by `ActGuiWire`'s JSON-Schema
+ * via the `definition` "UpstreamDiffOut".
+ */
+export interface UpstreamDiffOut {
+branch: Branch2
+changed_files: ChangedFiles
+commit: Commit3
+compared_at: ComparedAt
+remote: Remote3
 }
 /**
  * This interface was referenced by `ActGuiWire`'s JSON-Schema
@@ -990,8 +1023,8 @@ remotes: Remotes
  * via the `definition` "EngineSwitchRequest".
  */
 export interface EngineSwitchRequest {
-branch?: Branch2
-remote?: Remote3
+branch?: Branch3
+remote?: Remote4
 url?: Url3
 }
 /**
@@ -1016,7 +1049,7 @@ error: ErrorBody
  */
 export interface EvidenceRef {
 kind: Kind6
-label: Label
+label: Label1
 layer_id: LayerId2
 neuron: Neuron1
 ref_id: RefId
@@ -1315,7 +1348,7 @@ tolerance?: Tolerance
 export interface InputNeighbourOut {
 distance: Distance
 example_id: ExampleId
-label: Label1
+label: Label2
 split: Split
 text: Text1
 }
@@ -1333,7 +1366,7 @@ family: Family
 family_index: FamilyIndex
 family_title: FamilyTitle
 key: Key
-label: Label2
+label: Label3
 match_detail: MatchDetail
 match_status: MatchStatus
 modality: Modality
@@ -1494,6 +1527,7 @@ true_class: TrueClass1
 export interface ModelSummary {
 act_path: ActPath
 built_with?: (BuiltWithOut | null)
+created_at?: CreatedAt
 description: Description4
 engine_check?: EngineCheck
 methods: Methods
@@ -1502,6 +1536,7 @@ native: Native
 params?: Params1
 sha256: Sha2561
 source?: Source2
+title?: Title1
 }
 export interface Native {
 [k: string]: NativeResult
@@ -1763,7 +1798,7 @@ act_commit: ActCommit1
 bab?: Bab
 client_request_id: ClientRequestId
 counterexample_saved_at?: CounterexampleSavedAt
-created_at: CreatedAt
+created_at: CreatedAt1
 diagnostics?: (RunDiagnosticsOut | null)
 domain: Domain3
 dual?: (DualOptions | null)
@@ -1825,10 +1860,10 @@ time_budget_s?: TimeBudgetS1
 export interface SampleOut {
 dataset: Dataset3
 index: Index2
-label: Label3
+label: Label4
 pixels: Pixels
 shape: Shape6
-size: Size
+size: Size1
 }
 /**
  * This interface was referenced by `ActGuiWire`'s JSON-Schema

@@ -64,6 +64,19 @@ def test_model_from_another_engine_is_flagged_when_it_fails_to_load_and_rebuilds
     assert rebuilt.json()["engine_check"] == "same_commit"
     assert restarted.post("/api/models/bab_deep_mlp/rebuild").json()["error"]["code"] == "not_rebuildable"
 
+def test_batch_grows_and_shrinks_a_source_as_one_tensor_batch(client: TestClient):
+    sources_or_skip(client)
+    single = client.post("/api/models", json={"source": {"kind": "torch", "source_id": "mnist_conv_small", "index": 3,
+                                                         "eps": 0.05}}).json()
+    grown = client.post(f"/api/models/{single['model_id']}/batch", json={"size": 3})
+    assert grown.status_code == 201
+    g = grown.json()
+    assert (g["params"]["indices"], g["params"]["batch"], g["params"]["eps"]) == ("3,4,5", 3, 0.05)
+    assert client.post(f"/api/models/{single['model_id']}/batch", json={"size": 3}).json()["model_id"] == g["model_id"]
+    back = client.post(f"/api/models/{g['model_id']}/batch", json={"size": 1})
+    assert back.status_code == 200 and back.json()["model_id"] == single["model_id"]  # same source, same content
+    assert client.post("/api/models/bab_deep_mlp/batch", json={"size": 2}).json()["error"]["code"] == "not_batchable"
+
 def test_vnnlib_instance_load_and_dataset_sample(client: TestClient):
     s = sources_or_skip(client)
     cora = next(b for b in s["vnnlib"] if b["benchmark"] == "cora_2024")

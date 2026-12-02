@@ -8,11 +8,12 @@ from pydantic import Field
 from visual_bench.wire import Availability, Method, Wire
 
 __all__ = ['ApiCheckOut', 'CapabilityOut', 'DiagnosticOut', 'EngineBranchesOut', 'EngineInfoOut', 'EngineRemoteOut', 'EngineSourceOut',
-           'EngineSourcesOut', 'EngineSwitchRequest', 'SolverLicenseUpload', 'SolverStatusOut']
+           'EngineSourcesOut', 'EngineSwitchRequest', 'SolverLicenseUpload', 'SolverStatusOut', 'UpstreamDiffOut']
 
 
 class CapabilityOut(Wire):
     name: str
+    label: str  # what the capability lets a user do, in plain words (the name is the bridge's identifier)
     availability: Availability
     source: str
 
@@ -28,6 +29,13 @@ class DiagnosticOut(Wire):
     severity: Literal["info", "warning", "error"]
     message: str
 
+class UpstreamDiffOut(Wire):
+    remote: str
+    branch: str
+    commit: str
+    changed_files: list[str]
+    compared_at: str
+
 class EngineSourceOut(Wire):
     """Where the imported ACT code comes from: the pinned baseline checkout or a staged branch head."""
     kind: Literal["baseline", "branch"]
@@ -36,6 +44,7 @@ class EngineSourceOut(Wire):
     branch: str | None = None
     commit: str | None = None
     switched_at: str | None = None
+    upstream: UpstreamDiffOut | None = None
 
 class EngineRemoteOut(Wire):
     name: str

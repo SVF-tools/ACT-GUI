@@ -11,13 +11,20 @@ export const useGurobi = () => useQuery({ queryKey: keys.gurobi(), queryFn: api.
 // Unknown until the engine probe answers: callers treat that as available and the service still gates.
 export function useCapabilities() {
   const engine = useEngine();
-  return (name: string): string | null => {
+  const lacks = (name: string): string | null => {
     if (engine.status !== "success") return null;
     if (!engine.data.usable) return "ACT is unavailable";
     const cap = engine.data.capabilities.find((c) => c.name === name);
     if (!cap) return `${name} is not declared by the bridge`;
-    return cap.availability === "available" ? null : `ACT lacks ${name}: ${cap.source}`;
+    return cap.availability === "available" ? null : `This ACT version lacks ${cap.label}`;
   };
+  return Object.assign(lacks, {
+    details: (name: string): string | null => {
+      const reason = lacks(name);
+      const cap = engine.data?.capabilities.find((c) => c.name === name);
+      return reason && cap ? `${reason}\n${name}: ${cap.source}` : reason;
+    },
+  });
 }
 export const useEngineSources = () => useQuery({ queryKey: keys.engineSources(), queryFn: api.engineSources });
 export const useEngineBranches = (ref: api.RepoRef | null) => useQuery({

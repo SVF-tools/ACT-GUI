@@ -1,7 +1,7 @@
 // Queries/mutations for /api/models, /api/models/{id}, /api/models/{id}/rebuild, /api/sources, /api/sources/sample and
 // /api/models/{id}/provenance (+ /nearest).
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { InputProvenanceOut } from "../generated/wire";
+import type { InputProvenanceOut, ModelSummary } from "../generated/wire";
 import { keys } from "../shared/queryClient";
 import * as api from "./api";
 
@@ -81,6 +81,20 @@ export function useRebuildModel() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: api.rebuildModel,
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.models() }),
+  });
+}
+
+/** Run-time tensor rows recorded by the source builder. Catalog examples have one specification. */
+export function modelRows(model: Pick<ModelSummary, "params">): number {
+  const rows = model.params?.batch ?? model.params?.query_rows;
+  return typeof rows === "number" && rows > 0 ? rows : 1;
+}
+
+export function useBatchModel() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: api.batchModel,
     onSuccess: () => client.invalidateQueries({ queryKey: keys.models() }),
   });
 }

@@ -1,8 +1,8 @@
 import { useState } from "react";
-import type { ExplainResponse } from "../generated/wire";
+import type { ExplainResponse, SelectionContext } from "../generated/wire";
 import { useProviders, useExplain } from "./hooks";
 
-export function AssistantView({ sel, onNavigate }: { sel: { modelId: string | null; runId: string | null; layerId: number | null; neuron: number | null }; onNavigate: (layerId: number, neuron: number | null) => void }) {
+export function AssistantView({ sel, onNavigate }: { sel: { modelId: string | null; runId: string | null; layerId: number | null; neuron: number | null }; onNavigate: (context: SelectionContext, layerId: number, neuron: number | null) => void }) {
   const providers = useProviders();
   const explain = useExplain();
   const [question, setQuestion] = useState("Why is this layer's bound loose, and what decided the verdict?");
@@ -47,7 +47,7 @@ export function AssistantView({ sel, onNavigate }: { sel: { modelId: string | nu
                   const ev = answer.evidence.find((e) => e.ref_id === id)!;
                   return (
                     <button key={id} className="chip link" title={ev.value} disabled={ev.layer_id === null}
-                      onClick={() => ev.layer_id !== null && onNavigate(ev.layer_id, ev.neuron)}>
+                      onClick={() => ev.layer_id !== null && onNavigate(answer.context, ev.layer_id, ev.neuron)}>
                       {id}: {ev.label}
                     </button>
                   );

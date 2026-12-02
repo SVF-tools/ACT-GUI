@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { fmt, indexRanges } from "../shared/wire";
 import type { ModelSummary } from "../generated/wire";
 import type { UseQueryResult } from "@tanstack/react-query";
@@ -8,35 +8,41 @@ import { batchRows, fileStem, rowCount } from "./hooks";
 export function ModelList({ models, selected, onSelect }: {
   models: UseQueryResult<ModelSummary[]>; selected: string | null; onSelect: (id: string) => void;
 }) {
+  const [filter, setFilter] = useState("");
+  const loaded = models.data?.filter((m) => (m.source ?? "catalog") !== "catalog")
+    .sort((a, b) => (b.created_at ?? "").localeCompare(a.created_at ?? "")) ?? [];
+  const needle = filter.trim().toLowerCase();
   const groups: [string, ModelSummary[]][] = models.status === "success"
-    ? [["Catalog", models.data.filter((m) => (m.source ?? "catalog") === "catalog")],
-       ["Loaded", models.data.filter((m) => (m.source ?? "catalog") !== "catalog")]]
+    ? [["Examples", models.data.filter((m) => (m.source ?? "catalog") === "catalog")],
+       ["Loaded", loaded.filter((m) => !needle || [m.model_id, m.title, m.description, JSON.stringify(m.params)].join(" ").toLowerCase().includes(needle))]]
     : [];
   return (
     <section className="panel">
       <h2>Models</h2>
+      {models.isPending && <p className="note">Loading models…</p>}
       {models.status === "error" && <div className="error">{models.error.message}</div>}
-      {groups.filter(([, ms]) => ms.length > 0).map(([title, ms]) => (
+      {groups.filter(([title, ms]) => ms.length > 0 || (title === "Loaded" && loaded.length > 0)).map(([title, ms]) => (
         <div key={title} className="modelgroup">
           {groups.length > 1 && <h3 className="grouptitle">{title} <small>{ms.length}</small></h3>}
+          {title === "Examples" && <p className="note">ACT example networks</p>}
+          {title === "Loaded" && loaded.length > 8 && <label className="model-filter">Filter loaded models
+            <input type="search" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="ID, title or source settings" />
+          </label>}
+          {ms.length === 0 && <p className="note">No models match. Clear the filter to see all loaded models.</p>}
           <ScrollList>
             {ms.map((m) => (
               <li key={m.model_id}>
                 <button className={m.model_id === selected ? "item active" : "item"} onClick={() => onSelect(m.model_id)}>
-                  <span className="title">{m.model_id}</span>
+                  <span className="title">{m.title ?? m.model_id}</span>
+                  {m.title && <span className="sub mono">{m.model_id}</span>}
                   <span className="sub clamp" title={m.description}>{m.description}</span>
                   <span className="chips">
-                    {m.source && m.source !== "catalog" && <span className="chip">{m.source === "torch" ? "torch" : "vnn-lib"}</span>}
+                    {m.source && m.source !== "catalog" && <span className="chip">{m.source === "torch" ? "image" : "vnn-lib"}</span>}
                     {m.source === "torch" && <TorchChips p={m.params ?? {}} />}
                     {m.source === "vnnlib" && typeof m.params?.batch === "number" && (
                       <span className="chip" title={`properties ${String(m.params.vnnlibs).split(",").map(fileStem).join(", ")}`}>batch {m.params.batch}</span>)}
                     {m.source === "vnnlib" && <QueriesChip p={m.params ?? {}} />}
                     <EngineChip m={m} />
-                    {Object.entries(m.native).map(([method, r]) => (
-                      <span key={method} className={`chip v-${r.status.toLowerCase()}`} title="recorded native ACT result (fixtures/catalog.json)">
-                        {method}: {r.status.toLowerCase()}
-                      </span>
-                    ))}
                   </span>
                 </button>
               </li>
