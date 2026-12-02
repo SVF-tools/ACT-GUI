@@ -3,7 +3,7 @@
   "version": 1,
   "act": {
     "repo": "https://github.com/SVF-tools/ACT",
-    "commit": "deff2fb0c0316030727b9864c555085855dbca5a"
+    "commit": "6831c11d0427aa82383f0bc19defca93bacf187a"
   },
   "environment": {
     "python": "3.12.12",
@@ -11,12 +11,14 @@
     "device": "cpu",
     "env": "conda act-py312",
     "bab_budget_s": 15.0,
+    "interval_entry": "verify_once(net, model_fn=concrete_forward)",
     "bab_entry": "verify_bab_batched(TorchLPSolver, PipelineConfig.from_yaml().bab)"
   },
   "recorded_by": "scripts/record_fixtures.py",
   "models": [
     {
       "id": "bab_deep_mlp",
+      "title": "Deep ReLU MLP (4-8-4-2)",
       "act_path": "act/back_end/examples/nets/layer_testing_bab_deep.json",
       "sha256": "cfe5b83e769b68bc606b323f66963d1329610291b63c42e342f4c47637c12bff",
       "methods": [
@@ -27,40 +29,42 @@
       "native": {
         "interval": {
           "status": "UNKNOWN",
-          "elapsed_s": 0.004,
+          "elapsed_s": 0.898,
           "nodes": null
         },
         "bab": {
           "status": "CERTIFIED",
-          "elapsed_s": 1.516,
-          "nodes": 3
+          "elapsed_s": 0.462,
+          "nodes": 1
         }
       }
     },
     {
       "id": "unsafe_linear",
+      "title": "Unsafe linear network",
       "act_path": "act/back_end/examples/nets/layer_testing_unsafe_linear.json",
       "sha256": "91d4608bba827c2831378b9ea7b3ea4018a4cb280f41bf7542287d540a7202be",
       "methods": [
         "interval",
         "bab"
       ],
-      "description": "Linear network whose property is violated; BaB finds a counterexample",
+      "description": "Linear network whose property is violated; the input box center is already a counterexample",
       "native": {
         "interval": {
-          "status": "UNKNOWN",
-          "elapsed_s": 0.001,
+          "status": "FALSIFIED",
+          "elapsed_s": 0.003,
           "nodes": null
         },
         "bab": {
           "status": "FALSIFIED",
-          "elapsed_s": 0.052,
+          "elapsed_s": 0.051,
           "nodes": 1
         }
       }
     },
     {
       "id": "range_check",
+      "title": "Range-check network",
       "act_path": "act/back_end/examples/nets/layer_testing_range.json",
       "sha256": "f2e4f7b730f30e6f9931e99cf7d6c4b1d38dbbc5ab1e09a9f6fcda0c4807b03b",
       "methods": [
@@ -71,36 +75,38 @@
       "native": {
         "interval": {
           "status": "CERTIFIED",
-          "elapsed_s": 0.001,
+          "elapsed_s": 0.002,
           "nodes": null
         },
         "bab": {
           "status": "CERTIFIED",
-          "elapsed_s": 0.05,
+          "elapsed_s": 0.049,
           "nodes": 1
         }
       }
     },
     {
       "id": "cnn_1x8x8",
+      "title": "Small CNN (1x8x8 input)",
       "act_path": "act/back_end/examples/nets/cnn2d_plain_1x8x8_8_322351658.json",
       "sha256": "55d52506df4104f28d0315983cc5f09b2311215da057a03d888bf0aca35c0d58",
       "methods": [
         "interval"
       ],
-      "description": "Small CNN (conv/relu/avgpool/flatten/dense); BaB is not recorded (exceeds a 15 s budget)",
+      "description": "Small CNN (conv/relu/avgpool/flatten/dense) whose box center violates the property; BaB is not recorded",
       "native": {
         "interval": {
-          "status": "UNKNOWN",
-          "elapsed_s": 0.066,
+          "status": "FALSIFIED",
+          "elapsed_s": 0.007,
           "nodes": null
         }
       }
     },
     {
       "id": "mnist_relu_6_100",
+      "title": "MNIST 6x100 MLP, eps 0.03",
       "act_path": "act/back_end/examples/nets/gui_mnist_relu_6_100.json",
-      "sha256": "9698b0c8b8adbac835a568a174e557948133b28b3593e0aa4785e67381d81a61",
+      "sha256": "dbd87e0a1e07250ab200eeabd97f8fc849b40687753c1a067e6278e914c97dd2",
       "methods": [
         "interval",
         "bab"
@@ -109,42 +115,44 @@
       "native": {
         "interval": {
           "status": "UNKNOWN",
-          "elapsed_s": 0.047,
+          "elapsed_s": 0.009,
           "nodes": null
         },
         "bab": {
           "status": "CERTIFIED",
-          "elapsed_s": 16.274,
+          "elapsed_s": 0.874,
           "nodes": 1
         }
       }
     },
     {
       "id": "mnist_relu_6_100_eps015",
+      "title": "MNIST 6x100 MLP, eps 0.15",
       "act_path": "act/back_end/examples/nets/gui_mnist_relu_6_100_eps015.json",
-      "sha256": "1aa85e4af9e5b4d910021951abf063f50725b94458b1400d140a0db73922a76e",
+      "sha256": "feea8cfa19e199f754b03059b6f07cd5ec70708cb292b5bd69b934873aa3ff1e",
       "methods": [
         "interval",
         "bab"
       ],
-      "description": "Same MNIST MLP with a wide Linf eps=0.15 box; ACTFuzzer finds misclassified images",
+      "description": "Same MNIST MLP with a wide Linf eps=0.15 box; BaB and ACTFuzzer find misclassified images",
       "native": {
         "interval": {
           "status": "UNKNOWN",
-          "elapsed_s": 0.13,
+          "elapsed_s": 0.01,
           "nodes": null
         },
         "bab": {
-          "status": "UNKNOWN",
-          "elapsed_s": 15.326,
-          "nodes": 0
+          "status": "FALSIFIED",
+          "elapsed_s": 1.528,
+          "nodes": 1
         }
       }
     },
     {
       "id": "mnist_conv_small",
+      "title": "MNIST conv-small CNN, eps 0.05",
       "act_path": "act/back_end/examples/nets/gui_mnist_conv_small.json",
-      "sha256": "2a2afae0a32cb9f555139c2c975b7c462e3662d0a72add29701a4aa908dab8c7",
+      "sha256": "eb813b490b6bed15379ab865039d8d8e5ed0aa3edee1359aef05cc42ffa63c23",
       "methods": [
         "interval",
         "bab"
@@ -153,20 +161,21 @@
       "native": {
         "interval": {
           "status": "UNKNOWN",
-          "elapsed_s": 0.152,
+          "elapsed_s": 0.008,
           "nodes": null
         },
         "bab": {
           "status": "CERTIFIED",
-          "elapsed_s": 16.129,
+          "elapsed_s": 3.309,
           "nodes": 1
         }
       }
     },
     {
       "id": "cifar10_conv_med",
+      "title": "CIFAR-10 conv-med CNN, eps 2/255",
       "act_path": "act/back_end/examples/nets/gui_cifar10_conv_med.json",
-      "sha256": "342c954c151123e4bdc47161db6ab294c6c2d88737c3340586fc000d360636b0",
+      "sha256": "c0ea751288aa0804ab0a758a6bac377cf28d9b654e3083100a868b35dd70ef72",
       "methods": [
         "interval",
         "bab"
@@ -175,12 +184,12 @@
       "native": {
         "interval": {
           "status": "UNKNOWN",
-          "elapsed_s": 0.175,
+          "elapsed_s": 0.024,
           "nodes": null
         },
         "bab": {
           "status": "CERTIFIED",
-          "elapsed_s": 18.81,
+          "elapsed_s": 15.89,
           "nodes": 1
         }
       }
