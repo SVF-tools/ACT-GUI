@@ -1,5 +1,7 @@
 # Workspace
 
+The current mode contract is `Fuzzing | Verification`. Verification contains `verify_once` and BaB, with no separate BaB mode. The mode registry maps `fuzz` to Fuzzing and `interval` or `bab` to Verification.
+
 Current responsibility: own the browser's shared model, run, layer, and neuron selection, mode registry, layout context, theme, and onboarding tour. The first slice is implemented in `selection.ts`, `modes.ts`, `layout.tsx`, `theme.tsx`, and the tour files. WS-03, pinning and layout restoration, is not started. It also owns the online-visitor bar under Run history (WS-04) and its visit history (WS-05), its only server slice: `schemas.py` → `service.py` → `routes.py` and `api.ts` → `hooks.ts` → `Presence.tsx` (hover shows one world map of the countries online now and of past visits, `WorldMap.tsx`). It does not own run data, solver state, or ACT commands. See the [parent scope](../README.md), the [repository rules](../../AGENTS.md), and the [development task guide](../../docs/README.md#choose-a-development-task).
 
 ## Change Guide
@@ -123,6 +125,7 @@ All tasks remain tracked in [the development plan](../../docs/plan.md). Dependen
 | WS-03 | Add pinning and layout restoration | WS-02 | A pinned panel survives active-context changes; invalid restored references have an explicit fallback. |
 | WS-04 | Show the online-visitor count under Run history | BASE-02 | Two browsers count as two, two tabs of one browser as one, and a silent browser drops out after 90 s; hovering shows the countries from `CF-IPCountry` (`test_workspace.py`, hover screenshot). |
 | WS-05 | Show past visits per country on the same map | WS-04 | A browser starts a visit on its first heartbeat or after more than 90 s of silence, and per-country totals survive a service restart (`test_workspace.py`); the hover map shades visited countries and shows those online now in green, above one online/visits row per country (desktop and 390 px screenshots, both themes). |
+| WS-06 | Keep the mode registry aligned with the merged UI | WS-02 | 2026-12-02: the mode tabs are Fuzzing and Verification; a verify_once or BaB run opens in Verification and a fuzz run in Fuzzing, and Verification stays enabled while either verification capability is available (`modes.test.ts`). Checked on 18080 at desktop and 390 px. |
 
 Current status: WS-01 and WS-02 are implemented as the selection reducer and application wiring. WS-04 and WS-05 are implemented. WS-03 is planned.
 

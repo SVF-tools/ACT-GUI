@@ -15,7 +15,7 @@ const BATCH_LIMIT = 64; // engine_bridge.model_spec.sources.BATCH_LIMIT
 export function LoadPanel({ current, onLoaded }: { current: ModelSummary | null; onLoaded: (m: ModelSummary) => void }) {
   const sources = useSources();
   const lacks = useCapabilities();
-  const [mode, setMode] = useState<Mode>("torch");
+  const [mode, setMode] = useState<Mode>("vnnlib");
   const missing = lacks(MODE_CAPABILITY[mode]);
   useEffect(() => {
     if (current?.source === "vnnlib" || current?.source === "torch") setMode(current.source);
@@ -24,10 +24,10 @@ export function LoadPanel({ current, onLoaded }: { current: ModelSummary | null;
     <section className="panel loadpanel">
       <h2>Load model</h2>
       <nav className="tabs" role="tablist" aria-label="model source">
-        {(["torch", "vnnlib"] as const).map((m) => (
+        {(["vnnlib", "torch"] as const).map((m) => (
           <button key={m} role="tab" aria-selected={mode === m} className={mode === m ? "tab active" : "tab"} onClick={() => setMode(m)}
             title={lacks(MODE_CAPABILITY[m]) ?? undefined}>
-            {m === "torch" ? "Torch model" : "VNN-LIB"}
+            {m === "torch" ? "Image classifier" : "VNN-LIB"}
           </button>
         ))}
       </nav>
@@ -97,7 +97,7 @@ function TorchForm({ s, current, onLoaded }: { s: SourcesOut; current: ModelSumm
         </select>
       </label>
       <div className="batchrow">
-        <label>Batch size
+        <label>Specifications (B)
           <input type="number" min={1} max={BATCH_LIMIT} value={indices.length} onChange={(e) => resize(Number(e.target.value))} />
         </label>
         {batched && (
@@ -206,7 +206,7 @@ function VnnlibForm({ s, current, onLoaded }: { s: SourcesOut; current: ModelSum
         </select>
       </label>
       <div className="batchrow">
-        <label title={`properties on ${netStem(net)}: ${sameNet.length}`}>Batch size
+        <label title={`properties on ${netStem(net)}: ${sameNet.length}`}>Specifications (B)
           <input type="number" min={1} max={limit} value={ks.length} onChange={(e) => resize(Number(e.target.value))} />
         </label>
         {batched && (

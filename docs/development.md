@@ -14,14 +14,14 @@ uv venv --python "$(conda run -n act-py312 which python)" --system-site-packages
 VIRTUAL_ENV=.venv uv pip install -r requirements/dev.txt                                # FastAPI etc. into .venv only
 npm install
 
-# run (ACT_ROOT defaults to /data1/guanqin/ACT)
+# run (ACT_ROOT should point to an upstream SVF-tools/ACT checkout; the catalog baseline is 6831c11)
 ./scripts/dev.sh
 # then open http://127.0.0.1:5173
 ```
 
 `dev.sh` starts the FastAPI service on 127.0.0.1:18765 and the Vite dev server on 127.0.0.1:5173, which proxies `/api` to the service; `ACT_GUI_SERVICE_PORT` and `ACT_GUI_WEB_PORT` change the ports. Both bind to loopback only. If the workbench runs on a remote machine, forward the port: `ssh -L 5173:127.0.0.1:5173 <host>` and open the same URL locally. Runs execute on CPU by default; records go to `var/records/` and loaded models to `var/models/`.
 
-In the browser, load or select a model, choose Fuzzing, Verification, or BaB, and start a run below the network. The right column holds the Engine, Records and Assistant tabs (plus Neuron once a run is selected outside Fuzzing) and run history. Use **Guide** to revisit the introductory tour.
+In the browser, load or select a model, choose Fuzzing or Verification, select `verify_once` or BaB inside Verification, and start a run below the network. The right column holds the Engine, Records and Assistant tabs (plus Neuron once a run is selected outside Fuzzing) and run history. Use **Guide** to revisit the introductory tour.
 
 ## Docker
 
@@ -46,7 +46,7 @@ Every setting is optional. Compose passes `deploy/.env` into the container; `dev
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `ACT_ROOT` | `/data1/guanqin/ACT` (`/opt/act` in the image) | Baseline ACT checkout: catalog nets, `data/` and `literature/` |
+| `ACT_ROOT` | an upstream SVF-tools/ACT checkout (`/opt/act` in the image) | ACT checkout for catalog nets, `data/` and `literature/`; the catalog baseline is pinned to `6831c11` |
 | `ACT_GUI_PORT` | `8080` | Docker host port, published on 127.0.0.1 only |
 | `ACT_GUI_IMAGE` | `act-gui:0.1.0` | Image tag to build and run |
 | `ACT_GUI_DEVICE` | `cpu` | Torch device for run workers; `deploy/compose.gpu.yaml` sets `cuda` |
@@ -82,7 +82,7 @@ npm test                        # browser tests: selection, mode registry, query
 npm run typecheck               # tsc
 npm run check:types             # generated wire.ts matches visual_bench/schemas.py
 .venv/bin/python scripts/gen_image_nets.py    # (re)generate the MNIST/CIFAR-10 catalog nets into ACT's examples/nets/
-.venv/bin/python scripts/record_fixtures.py   # re-record fixtures/catalog.json from native ACT calls
+OMP_NUM_THREADS=4 MKL_NUM_THREADS=4 .venv/bin/python scripts/record_fixtures.py   # re-record fixtures/catalog.json from native ACT calls (thread limits keep BaB within its budget on a shared host)
 ```
 
 Each module guide's **Validation** section names its focused tests and the observable result to check. These are commands to run, not results.

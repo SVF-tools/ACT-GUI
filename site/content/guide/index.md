@@ -10,7 +10,7 @@ ACT is PyTorch-native and runs on CPU or GPU. It reads PyTorch models, ONNX netw
 
 ### Try it online
 
-The **[ACT online workbench](https://app.act-online.au)** runs ACT on a server, so you only need a browser. Pick a model, choose **Fuzzing**, **Verification** or **BaB**, and watch ACT's results, layer bounds and counterexamples.
+The **[ACT online workbench](https://app.act-online.au)** runs ACT on a server, so you only need a browser. Pick a model, choose **Fuzzing** or **Verification**, then choose `verify_once` or **BaB** inside Verification, and watch ACT's results, layer bounds and counterexamples.
 
 ### Run it locally
 
@@ -44,6 +44,16 @@ python -m act.back_end --verify --onnx model.onnx --vnnlib property.vnnlib --sol
 | `TIMEOUT` | The time budget ran out first. |
 
 Fuzzing can only falsify: a fuzz run without a counterexample ends as unknown, never certified.
+
+## Use the online workbench
+
+- **Modes.** Choose **Fuzzing** or **Verification**. In Verification, **Method** is `verify_once` (one sound pass of the interval, dual or HybridZ domain: fast, but it can end UNKNOWN) or **BaB** (branch-and-bound: it splits the problem until every part is decided or the budget runs out).
+- **Load model.** **VNN-LIB** (the default) loads a benchmark instance; **Image classifier** builds a model from an ONNX classifier, an MNIST or CIFAR-10 test image and eps. The **Models** list shows ACT's **Examples** and your **Loaded** models, newest first.
+- **Tensor batch.** In the **Run** panel, **Specifications (B)** runs B specifications as one tensor batch: ACT stacks their input boxes and property checks into one network and processes them together. It applies to models built from a source; examples are single specifications, and BaB runs one specification. Then press **Start fuzzing** or **Start verification**.
+- **Results.** A verdict is CERTIFIED, FALSIFIED, UNKNOWN, TIMEOUT or ERROR (STOPPED when you stop a run). UNKNOWN from `verify_once` means its sound bounds were too loose to prove the property and the concrete check at the box center found no violation, so the property may still hold or be violated; **Try BaB**, **Try fuzzing** and **Try HybridZ** set up the next run.
+- **Run history.** Every run of the selected model is kept. Filter by **All**, **Fuzzing** or **Verification**, select a run to show its result again, and export it from the **Records** tab.
+- **Engine.** **ACT compatibility** tells whether the active ACT provides every function the workbench calls; features whose functions are missing are turned off. **Check compatibility** tests a branch before you switch to it, and switching changes the engine for every user. A branch that differs from upstream shows `SVF-tools/ACT main (<commit>) + changes in N files`.
+- **Older models.** A model built by an ACT version whose net file the active ACT cannot read offers **Rebuild on active ACT**, which rebuilds it from its recorded settings as a new model and keeps the old model and its runs.
 
 ---
 

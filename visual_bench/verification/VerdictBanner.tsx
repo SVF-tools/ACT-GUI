@@ -1,9 +1,10 @@
-// ACT verdict of the selected run, shown at the top of the Verification and BaB modes.
+// ACT verdict of the selected verify_once or BaB run, shown at the top of the Verification mode.
 // The verdict is ACT's (RunResultOut.verdict / act_status); this view only labels it.
 import { fmt, indexRanges, num } from "../shared/wire";
-import { runDomainLabel } from "./labels";
-import type { InputSpecOut, ModelDescriptionOut, RowVerdictOut, RunOut, RunResultOut } from "../generated/wire";
-import { rowCount, useBatchRows, useNearest, useRowProvenance } from "../model_spec/hooks";
+import { DOMAIN_LABEL, METHOD_LABEL, runDomainLabel } from "./labels";
+import type { InputSpecOut, ModelDescriptionOut, RowVerdictOut, RunOut, RunRequest, RunResultOut } from "../generated/wire";
+import { modelRows, rowCount, useBatchRows, useModels, useNearest, useRowProvenance } from "../model_spec/hooks";
+import { useCapabilities } from "../engine/hooks";
 import { BandChart } from "../shared/ui/BandChart";
 import { Neighbours } from "../shared/ui/Neighbours";
 import { useState } from "react";
@@ -14,16 +15,19 @@ import { StopButton } from "../shared/ui/StopButton";
 
 const VERDICT: Record<string, { cls: string; title: string; text: string }> = {
   certified: { cls: "good", title: "CERTIFIED", text: "ACT proved the property holds for every input in the input spec." },
-  falsified: { cls: "bad", title: "COUNTEREXAMPLE FOUND", text: "ACT found a concrete input inside the input spec whose output violates the property." },
+  falsified: { cls: "bad", title: "FALSIFIED", text: "ACT found a counterexample: a concrete input inside the input specification whose output violates the property." },
   unknown: { cls: "warn", title: "UNKNOWN", text: "ACT could neither certify nor falsify the property with this method." },
   timeout: { cls: "warn", title: "TIMEOUT", text: "ACT ran out of budget before reaching a verdict." },
   error: { cls: "bad", title: "ERROR", text: "ACT reported an error instead of a verdict." },
 };
 
-export function VerdictBanner({ runId, model }: {
+export function VerdictBanner({ runId, model, onMethod }: {
   runId: string | null; model: ModelDescriptionOut;
+  onMethod: (method: RunRequest["method"], domain?: NonNullable<RunRequest["domain"]>) => void;
 }) {
   const q = useRun(runId);
+  const models = useModels();
+  const lacks = useCapabilities();
   const stopRun = useStopRun();
   const [pick, setPick] = useState<{ run: string; row: number | null } | null>(null);
   if (!runId || q.status !== "success") return null;
@@ -31,7 +35,7 @@ export function VerdictBanner({ runId, model }: {
   if (run.status === "queued" || run.status === "running") {
     return (
       <div className="banner verdict bannerrow">
-        <span><b className="vbig">RUNNING</b> {run.method}{runDomainLabel(run)} · {run.run_id} · no verdict yet.</span>
+        <span><b className="vbig">RUNNING</b> {METHOD_LABEL[run.method]}{runDomainLabel(run)} · {run.run_id} · no verdict yet.</span>
         <StopButton method={run.method} onStop={() => stopRun.mutateAsync(run.run_id)} />
       </div>
     );
@@ -39,13 +43,18 @@ export function VerdictBanner({ runId, model }: {
   if (run.status === "failed" || !run.result) {
     return (
       <div className="banner verdict bad">
-        <b className="vbig">NO VERDICT</b> The run {run.error?.code === "stopped" ? "was stopped" : "failed"}: {run.error?.message ?? "no result recorded"}
+        <b className="vbig">{run.error?.code === "stopped" ? "STOPPED" : "ERROR"}</b> The run {run.error?.code === "stopped" ? "was stopped" : "failed"}: {run.error?.message ?? "no result recorded"}
       </div>
     );
   }
   const r = run.result;
   const v = VERDICT[r.verdict] ?? VERDICT.unknown!;
   const rows = r.rows ?? [];
+  const summary = models.data?.find((m) => m.model_id === run.model_id);
+  const batch = summary ? modelRows(summary) : rows.length;
+  const text = r.verdict !== "unknown" ? v.text : run.method === "bab"
+    ? "BaB stopped before every subproblem was decided (time budget or node limit). Raise the budget or change the BaB settings."
+    : `verify_once ran one pass of the ${DOMAIN_LABEL[run.domain ?? "interval"]} domain. Its bounds are sound but over-approximate: they were too loose to prove the property, and ACT's concrete check at the box center found no violation. The property may hold or be violated.`;
   const ces = counterexamples(r);
   const want = pick?.run === run.run_id ? pick.row : r.counterexample_row ?? null;
   const ce = ces.find((c) => c.row === want) ?? ces[0];
@@ -54,13 +63,22 @@ export function VerdictBanner({ runId, model }: {
     <div className={`banner verdict ${v.cls}`}>
       <div className="verdicthead">
         <b className="vbig">{v.title}</b>
-        <span className="chip">{run.method}{runDomainLabel(run)}</span>
+        <span className="chip">{METHOD_LABEL[run.method]}{runDomainLabel(run)}</span>
         <span className="chip mono" title="raw ACT status">{r.act_status}</span>
-        <span className="chip">{r.elapsed_s.toFixed(2)} s</span>
+        <span className="chip">{batch > 1 ? `${batch} specifications in ` : ""}{r.elapsed_s.toFixed(2)} s</span>
         {run.matches_native === true && <span className="chip good" title="matches the recorded native ACT result">= native</span>}
         {run.matches_native === false && <span className="chip warn" title={`native: ${run.native_reference?.status}`}>≠ native</span>}
       </div>
-      <div>{rows.length > 0 ? <BatchNote n={rows.length} modelId={run.model_id} /> : ""}{v.text}</div>
+      <div>{rows.length > 0 ? <BatchNote n={rows.length} modelId={run.model_id} /> : ""}{text}</div>
+      {r.verdict === "unknown" && <div className="actions">
+        {run.method === "interval" && <button className="secondary" disabled={lacks("verify.bab") !== null}
+          title={lacks("verify.bab") ?? undefined} onClick={() => onMethod("bab")}>Try BaB</button>}
+        <button className="secondary" disabled={lacks("fuzz.actfuzzer") !== null}
+          title={lacks("fuzz.actfuzzer") ?? undefined} onClick={() => onMethod("fuzz")}>Try fuzzing</button>
+        {run.method === "interval" && run.domain === "interval" && <button className="secondary"
+          disabled={lacks("verify.hybridz") !== null} title={lacks("verify.hybridz") ?? undefined}
+          onClick={() => onMethod("interval", "hybridz")}>Try HybridZ</button>}
+      </div>}
       {rows.length > 0 && <RowVerdicts rows={rows} modelId={run.model_id} selected={ce?.row ?? null}
         pickable={new Set(ces.map((c) => c.row))} onPick={choose} />}
       {r.verdict === "falsified" && ce && <Counterexample ce={ce} all={ces} onPick={choose} run={run} model={model} />}

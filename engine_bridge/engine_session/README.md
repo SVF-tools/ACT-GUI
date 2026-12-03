@@ -1,5 +1,7 @@
 # Engine Session
 
+For a staged branch, `compare_upstream` lists the files that differ from upstream main, which the workbench reports as `EngineSourceOut.upstream`; a failed comparison never blocks staging or switching.
+
 The current bridge can locate the configured ACT checkout, stage another branch head of an ACT git remote and switch imports to it, import it, probe its commit and runtime, report the pinned baseline capabilities, and run Gurobi's own license check in a fresh process. It does not create session handles or manage workers, queues, HTTP connections, or user sessions. The workbench owns worker lifecycle. Follow the [repository rules](../../AGENTS.md) and [engine_bridge scope](../README.md).
 
 For project navigation, see [engine_bridge flow](../README.md#flow-diagram) and [choose a development task](../../docs/README.md#choose-a-development-task).
@@ -31,8 +33,8 @@ Caller["visual_bench/engine"] -->|"Expected commit / optional license path"| Pro
 | Block | Code / contract | Handoff |
 | --- | --- | --- |
 | Probe | [session.py](session.py): probe, probe_gurobi; [contracts.py](../contracts.py): EngineInfo, SolverStatus | [Workbench engine](../../visual_bench/engine/README.md#flow-diagram) maps status and gating. |
-| Branch staging | [checkouts.py](checkouts.py): list_branches, fetch_checkout → Checkout | visual_bench/engine selects the staged path through `ACT_CODE_ROOT` and a service restart. |
-| API parity | [parity.py](parity.py): requirements, check_api → ApiCheck; called by probe | A capability is `available` only when every ACT symbol its adapter calls resolves with compatible parameters; failures add an `api_mismatch` warning. `probe_isolated` runs the same probe in a fresh interpreter for a checkout this process must not import. |
+| Branch staging | [checkouts.py](checkouts.py): list_branches, fetch_checkout → Checkout, compare_upstream | visual_bench/engine selects the staged path through `ACT_CODE_ROOT` and a service restart. |
+| ACT compatibility | [parity.py](parity.py): requirements, check_api → ApiCheck; called by probe | A capability is `available` only when every ACT symbol its adapter calls resolves with compatible parameters; failures add an `api_mismatch` warning. `probe_isolated` runs the same probe in a fresh interpreter for a checkout this process must not import. |
 | Import setup | [session.py](session.py): act_root (baseline assets), act_code_root (imported code), act_imports | [model_spec](../model_spec/README.md#flow-diagram), [execution](../execution/README.md#flow-diagram), [inspection](../inspection/README.md#flow-diagram) and [events](../events/README.md#flow-diagram) reuse it internally. |
 
 ## Validation
@@ -125,9 +127,10 @@ This is planned work, not a current API. It requires ES-01, then ES-02 and ACT-0
 | ES-02 | Implement explicit resource handles | ES-01 | Open/use/close has a defined lifecycle; crossing a process boundary does not transfer native solver/GPU objects. |
 | ES-04 | Probe optional solver licenses (Gurobi) | ES-01 | `probe_gurobi(license_file)` starts a Gurobi environment in a fresh process and returns Gurobi's own verdict as licensed, restricted, invalid, or not_installed, without credential values; a host-bound license for another host reports invalid with Gurobi's HostID message (`test_engine_session.py`). |
 | ES-05 | Stage and probe an ACT branch head | ES-01 | `list_branches` and `fetch_checkout` stage a branch head as a reusable per-commit checkout linked to baseline assets; unknown branches raise `branch_not_found`; `ACT_CODE_ROOT` makes a fresh process import it; `probe_isolated` probes it without importing it here (`test_engine_session.py`, synthetic remote). |
-| ES-06 | Check ACT API parity per capability | ES-01 | Every capability with adapter calls lists its ACT requirements in `parity.py`; `probe` reports one `ApiCheck` each and downgrades a capability with a failed check to `unsupported` with the reason; all checks pass on the pinned baseline; a missing symbol, keyword parameter or positional arity is detected (`test_engine_session.py`). Checks cover interfaces only; numerical parity stays with the native parity tests. |
+| ES-06 | Check ACT compatibility per capability | ES-01 | Every capability with adapter calls lists its ACT requirements in `parity.py`; `probe` reports one `ApiCheck` each and downgrades a capability with a failed check to `unsupported` with the reason; all checks pass on the pinned baseline; a missing symbol, keyword parameter or positional arity is detected (`test_engine_session.py`). Checks cover interfaces only; numerical parity stays with the native parity tests. |
 | ES-03 | Validate cleanup and compatibility regression | ES-02 | Repeated close and post-close access produce deterministic diagnostics with no leaked resources; ES-01 incompatibility diagnostics hold across every declared engine combination. |
-| ES-07 | Gate optional public fuzz controls by API parity | ES-06, ACT-08 | `fuzz.control` is unavailable on the pinned baseline and available only when all public symbols and the control constructor argument match. `test_engine_session.py` retains mandatory baseline checks and tests capability caching per checkout; EXE-07 exercises the native API. |
+| ES-07 | Gate optional public fuzz controls by ACT compatibility | ES-06, ACT-08 | `fuzz.control` is unavailable on the pinned baseline and available only when all public symbols and the control constructor argument match. `test_engine_session.py` retains mandatory baseline checks and tests capability caching per checkout; EXE-07 exercises the native API. |
+| ES-08 | Compare a staged ACT branch with upstream main | ES-05, ES-06 | 2026-12-02: `compare_upstream(checkout, url)` shallow-fetches upstream `main` into the staged checkout and returns its commit and the paths whose content differs; the workbench stores the result as `EngineSourceOut.upstream` on switch and check, and a failed comparison is logged and never blocks either (`visual_bench/engine/test_engine.py`, local git repositories). |
 
 ## Boundaries and Cross-Module Changes
 

@@ -6,8 +6,11 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
+import subprocess
 from dataclasses import replace
+from datetime import datetime
 from pathlib import Path
 from typing import cast
 
@@ -16,6 +19,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from engine_bridge.testing import CATALOG, fake_act_remote
+from visual_bench.engine import schemas as S
 from visual_bench.engine import service as engine_service
 from visual_bench.server import create_app
 from visual_bench.testing import follow_to_end
@@ -56,7 +60,8 @@ def test_act_branch_switch_is_checked_persisted_and_restarts_the_service(tmp_pat
     monkeypatch.setattr(engine_service, "restart_service", lambda: restarts.append("restart"))
     app = create_app(tmp_path / "records")
     client = TestClient(app)
-    baseline = {"kind": "baseline", "remote": None, "url": None, "branch": None, "commit": None, "switched_at": None}
+    baseline = {"kind": "baseline", "remote": None, "url": None, "branch": None, "commit": None, "switched_at": None,
+                "upstream": None}
     assert client.get("/api/engine/source").json() == {
         "active": baseline, "remotes": [{"name": "fake", "url": url, "custom": False}], "custom_allowed": True}
     assert client.get("/api/engine/branches", params={"remote": "fake"}).json()["branches"] == ["broken", "feature"]
@@ -91,6 +96,75 @@ def test_act_branch_switch_is_checked_persisted_and_restarts_the_service(tmp_pat
     TestClient(create_app(tmp_path / "records"))
     assert "ACT_CODE_ROOT" not in os.environ
 
+@pytest.mark.parametrize("same_code", [False, True])
+def test_staged_branch_compares_upstream_main_and_restores_the_result(tmp_path: Path, monkeypatch, same_code: bool):
+    """Synthetic local repositories exercise shallow tree comparison, not ACT numerical behavior."""
+    def git(root: Path, *args: str) -> str:
+        return subprocess.run(["git", "-C", str(root), *args], check=True, capture_output=True, text=True).stdout.strip()
+
+    upstream = tmp_path / "upstream"
+    upstream_url, commits = fake_act_remote(upstream)
+    git(upstream, "branch", "main", commits["feature"])
+    fork = tmp_path / "fork"
+    git(tmp_path, "clone", "-q", "-b", "main", upstream_url, str(fork))
+    git(fork, "checkout", "-q", "-b", "fixes")
+    if not same_code:
+        (fork / "act" / "__init__.py").write_text("BRANCH = 'fixes'\n")
+        git(fork, "add", "act/__init__.py")
+    git(fork, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "fork fixes")
+    fork_commit = git(fork, "rev-parse", "HEAD")
+    assert fork_commit != commits["feature"]  # equal code must not depend on equal commit IDs
+    monkeypatch.delenv("ACT_CODE_ROOT", raising=False)
+    remotes = {"upstream": upstream_url, "fork": fork.as_uri()}
+    engine = engine_service.EngineService(CATALOG["act"]["commit"], tmp_path / "secrets", tmp_path / "engines", remotes)
+    req = S.EngineSwitchRequest(remote="fork", branch="fixes")
+
+    checked = engine.check(req)
+    expected_files = [] if same_code else ["act/__init__.py"]
+    assert checked.usable and checked.commit == fork_commit
+    assert checked.source.upstream is not None
+    assert checked.source.upstream.model_dump(exclude={"compared_at"}) == {
+        "remote": "upstream", "branch": "main", "commit": commits["feature"], "changed_files": expected_files}
+    assert datetime.fromisoformat(checked.source.upstream.compared_at).tzinfo is not None
+    assert checked.source.switched_at is None
+    assert engine.source.kind == "baseline" and engine.source.upstream is None
+    assert not (tmp_path / "engines" / "active.json").exists()
+    staged = Path(checked.act_root)
+    assert git(staged, "rev-parse", "--is-shallow-repository") == "true"
+    assert git(staged, "rev-parse", "HEAD") == fork_commit
+
+    switched = engine.switch(req)
+    assert switched.usable and engine.restart_pending
+    assert switched.source.upstream is not None
+    assert switched.source.upstream.commit == commits["feature"]
+    assert switched.source.upstream.changed_files == expected_files
+    state = json.loads((tmp_path / "engines" / "active.json").read_text())
+    assert state["source"]["upstream"] == switched.source.upstream.model_dump()
+    restarted = engine_service.EngineService(CATALOG["act"]["commit"], tmp_path / "secrets", tmp_path / "engines", remotes)
+    assert restarted.source == switched.source
+    assert os.environ["ACT_CODE_ROOT"] == str(staged)
+
+@pytest.mark.parametrize("failure", ["missing_repository", "missing_main"])
+def test_upstream_fetch_failure_does_not_block_check_or_switch(tmp_path: Path, monkeypatch, caplog, failure: str):
+    url, commits = fake_act_remote(tmp_path / "fork")
+    upstream_url = (tmp_path / "absent").as_uri() if failure == "missing_repository" else url
+    monkeypatch.delenv("ACT_CODE_ROOT", raising=False)
+    remotes = {"upstream": upstream_url, "fork": url}
+    engine = engine_service.EngineService(CATALOG["act"]["commit"], tmp_path / "secrets", tmp_path / "engines", remotes)
+    req = S.EngineSwitchRequest(remote="fork", branch="feature")
+    with caplog.at_level(logging.WARNING, logger=engine_service.__name__):
+        checked = engine.check(req)
+        switched = engine.switch(req)
+    for result in (checked, switched):
+        assert result.usable and result.commit == commits["feature"]
+        assert result.source.upstream is None
+    assert engine.restart_pending
+    assert caplog.text.count("Could not compare ACT fork/feature with upstream/main") == 2
+    state = json.loads((tmp_path / "engines" / "active.json").read_text())
+    assert state["source"]["upstream"] is None
+    restarted = engine_service.EngineService(CATALOG["act"]["commit"], tmp_path / "secrets", tmp_path / "engines", remotes)
+    assert restarted.source == switched.source
+
 @pytest.mark.parametrize("url", [
     "file:///data1/guanqin/ACT", "ext::sh -c touch% /tmp/pwned", "http://github.com/o/ACT.git", "git@github.com:o/ACT.git",
     "ssh://github.com/o/ACT.git", "https://user:token@github.com/o/ACT.git", "https://github.com/../etc",
@@ -122,6 +196,7 @@ def test_entered_repository_is_checked_then_offered_to_everyone(tmp_path: Path, 
     assert client.get("/api/engine/source").json()["remotes"] == []  # never imported as ACT: not offered
     checked = client.post("/api/engine/source/check", json={"url": url, "branch": "feature"}).json()
     assert checked["usable"] and checked["source"]["remote"] == "example.org/someone/ACT"
+    assert checked["source"]["upstream"] is None  # no operator-configured upstream
     offered = [{"name": "example.org/someone/ACT", "url": url, "custom": True}]
     assert TestClient(create_app(tmp_path / "records")).get("/api/engine/source").json()["remotes"] == offered
     info = client.put("/api/engine/source", json={"remote": "example.org/someone/ACT", "branch": "feature"}).json()

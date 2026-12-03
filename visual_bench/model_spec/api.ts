@@ -9,6 +9,8 @@ export const model = (id: string) => call<ModelDescriptionOut>(`/api/models/${en
 export const loadModel = (body: LoadModelBody) => call<ModelSummary>("/api/models", { method: "POST", body: JSON.stringify(body) });
 export const rebuildModel = (id: string) =>
   call<ModelSummary>(`/api/models/${encodeURIComponent(id)}/rebuild`, { method: "POST" });
+export const batchModel = ({ id, size }: { id: string; size: number }) =>
+  call<ModelSummary>(`/api/models/${encodeURIComponent(id)}/batch`, { method: "POST", body: JSON.stringify({ size }) });
 export const sources = () => call<SourcesOut>("/api/sources");
 export const sample = (dataset: string, index: number) =>
   call<SampleOut>(`/api/sources/sample?dataset=${encodeURIComponent(dataset)}&index=${index}`);

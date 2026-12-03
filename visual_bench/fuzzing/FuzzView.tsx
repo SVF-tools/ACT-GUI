@@ -21,12 +21,15 @@ export function FuzzView({ runId, model }: { runId: string | null; model: ModelD
   const f = q.data;
   const live = f !== undefined && (f.status === "queued" || f.status === "running");
 
-  if (!runId) return <Empty title="No run selected" text="Pick a model, choose method “fuzz (ACTFuzzer)” and press Run ACT." />;
+  if (!runId) return <Empty title="No run selected" text="Pick a model and press Start fuzzing in the Run panel." />;
   if (q.status === "error") return <div className="error">{q.error.message}</div>;
   if (!f) return <Empty title="Loading fuzzing record…" text="" />;
-  if (f.availability === "unsupported") return <Empty title="Not a fuzzing run" text="This run used a verification method. Start a run with method “fuzz (ACTFuzzer)”." />;
+  if (f.availability === "unsupported") return <Empty title="Not a fuzzing run" text="This run used a verification method. Press Start fuzzing for a new fuzzing run." />;
   const last = f.timeline.at(-1) ?? null;
   const s = f.summary;
+  // ACT advances iteration by the number of samples in each tensor batch; do not multiply by B again.
+  const elapsed = s?.elapsed_s ?? last?.elapsed_s;
+  const samples = s?.iterations ?? last?.iteration;
   const maxIterations = f.control?.live.max_iterations ?? f.options?.max_iterations;
   const ces = s?.counterexample_count ?? last?.counterexamples ?? 0;
   const frames = f.frames ?? [];
@@ -39,7 +42,8 @@ export function FuzzView({ runId, model }: { runId: string | null; model: ModelD
       <FuzzLiveControls key={f.run_id} f={f} />
       <div className="kv">
         <span>iterations</span><b>{s?.iterations ?? last?.iteration ?? 0}{maxIterations != null ? ` / ${maxIterations}` : ""}</b>
-        <span>elapsed</span><b>{fmt(s?.elapsed_s ?? last?.elapsed_s ?? 0, 2)} s{s && s.elapsed_s > 0 ? ` · ${(s.iterations / s.elapsed_s).toFixed(1)} it/s` : ""}</b>
+        <span>elapsed</span><b>{elapsed === undefined ? "Waiting for ACT progress" : `${fmt(elapsed, 2)} s`}</b>
+        <span>throughput</span><b>{elapsed !== undefined && elapsed > 0 && samples !== undefined ? `${(samples / elapsed).toFixed(1)} samples per second` : "Waiting for ACT progress"}</b>
         <span>neuron coverage</span><b>{pct(s?.neuron_coverage ?? last?.coverage ?? 0)}{s ? ` (${s.coverage_strategy})` : ""}</b>
         <span>counterexamples</span><b className={ces ? "state bad" : ""}>{ces}</b>
         <span>seed corpus</span><b>{s?.seeds_explored ?? last?.corpus ?? 0}</b>
@@ -87,5 +91,5 @@ function Banner({ f, ces }: { f: FuzzingOut; ces: number }) {
   if (ces > 0) {
     return <div className="banner bad"><b>Property violated (falsified).</b> ACT's PropertyChecker accepted {ces} concrete input(s) inside the input spec whose outputs violate the property.{stopped}</div>;
   }
-  return <div className="banner warn"><b>No counterexample found.</b> Fuzzing is heuristic: this is not a proof. Use interval or BaB to certify.</div>;
+  return <div className="banner warn"><b>No counterexample found.</b> Fuzzing is heuristic: this is not a proof. Use verify_once or BaB to certify.</div>;
 }

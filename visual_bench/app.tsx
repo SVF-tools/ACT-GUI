@@ -1,5 +1,6 @@
 // Composition root: selection and props connect otherwise independent feature slices.
-import { useEffect, useReducer, useState } from "react";
+import { useEffect, useReducer, useRef, useState } from "react";
+import type { RunOut } from "./generated/wire";
 import { AssistantView } from "./assistant/AssistantView";
 import { ModelGraph } from "./model_spec/ModelGraph";
 import { LoadPanel } from "./model_spec/LoadPanel";
@@ -11,7 +12,7 @@ import { useModels, useModel } from "./model_spec/hooks";
 import { RecordsView } from "./records/RecordsView";
 import { RunsPanel } from "./verification/RunsPanel";
 import { RunHistory } from "./verification/RunHistory";
-import { useLiveRuns } from "./verification/hooks";
+import { useLiveRuns, useRun, useRuns } from "./verification/hooks";
 import { EngineBadge } from "./engine/EngineBadge";
 import { EngineView } from "./engine/EngineView";
 import { useCapabilities } from "./engine/hooks";
@@ -21,7 +22,7 @@ import { useFuzzConfiguration } from "./fuzzing/hooks";
 import { useBabConfiguration, useVerifyConfiguration } from "./verification/hooks";
 import type { Domain } from "./verification/RunsPanel";
 import { initialSelection, selectionReducer } from "./workspace/selection";
-import { modes, defaultMode, modeForId, modeForMethod, type ModeId } from "./workspace/modes";
+import { modes, defaultMode, modeForId, modeForMethod, modeUnavailable, type Method, type ModeId } from "./workspace/modes";
 import { ContextBar } from "./workspace/layout";
 import { ThemeToggle } from "./workspace/theme";
 import { Tour } from "./workspace/tour";
@@ -38,6 +39,14 @@ type Tab = (typeof TABS)[number];
 export function App() {
   const [sel, dispatch] = useReducer(selectionReducer, initialSelection);
   const [mode, setMode] = useState<ModeId>(defaultMode);
+  const [verificationMethod, setVerificationMethod] = useState<"interval" | "bab">("interval");
+  const [notice, setNotice] = useState<string | null>(null);
+  const [starting, setStarting] = useState(false);
+  const [startError, setStartError] = useState<string | null>(null);
+  const [budget, setBudget] = useState(30);
+  const selectedModel = useRef(sel.modelId);
+  const startingModel = useRef<string | null>(null);
+  selectedModel.current = sel.modelId;
   const [tab, setTab] = useState<Tab>("Engine");
   const [touring, setTouring] = useState(tourPending);
   const models = useModels();
@@ -46,21 +55,45 @@ export function App() {
   const verify = useVerifyConfiguration();
   const bab = useBabConfiguration();
   const [domain, setDomain] = useState<Domain>("interval");
+  const selectedRun = useRun(sel.runId);
+  const runs = useRuns();
+  const method: Method = mode === "Fuzzing" ? "fuzz" : verificationMethod;
+  const shownRunId = selectedRun.data && modeForMethod(selectedRun.data.method).id !== mode ? null : sel.runId;
+  const shownMethod = shownRunId ? selectedRun.data?.method ?? method : method;
+  const viewSelection = { ...sel, runId: shownRunId };
   const activeMode = modeForId(mode);
   // Neuron inspection belongs to a selected verification or BaB run: hidden for fuzzing and before any run.
   const tabs = TABS.filter((t) => t !== "Neuron" || (mode !== "Fuzzing" && sel.runId !== null));
   const shownTab: Tab = tabs.includes(tab) ? tab : "Engine";
-  const propagation = usePropagation(mode === "Verification" ? sel.runId : null);
-  const babTree = useBabTree(mode === "BaB" ? sel.runId : null, 0);
+  const propagation = usePropagation(shownMethod === "interval" ? shownRunId : null);
+  const babTree = useBabTree(shownMethod === "bab" ? shownRunId : null, 0);
   // A recorded BaB tree, like a propagation inspection, takes the wide center column instead of the network graph.
-  const inspecting = (mode === "Verification" && (propagation.data?.availability === "available" || propagation.data?.availability === "pending"))
-    || (mode === "BaB" && babTree.data?.availability === "available");
+  const inspecting = (shownMethod === "interval" && (propagation.data?.availability === "available" || propagation.data?.availability === "pending"))
+    || (shownMethod === "bab" && babTree.data?.availability === "available");
   const lacks = useCapabilities();
   // After an ACT switch, leave a mode the new checkout cannot run.
-  const fallbackMode = lacks(activeMode.capability) ? modes.find((m) => !lacks(m.capability))?.id : undefined;
+  const fallbackMode = modeUnavailable(mode, lacks) ? modes.find((m) => !modeUnavailable(m.id, lacks))?.id : undefined;
   useEffect(() => { if (fallbackMode) setMode(fallbackMode); }, [fallbackMode]);
+  const fallbackMethod = lacks(`verify.${verificationMethod}`) === null ? null
+    : (["interval", "bab"] as const).find((m) => lacks(`verify.${m}`) === null);
+  useEffect(() => { if (fallbackMethod) setVerificationMethod(fallbackMethod); }, [fallbackMethod]);
   useLiveRuns();
   const current = models.status === "success" ? models.data.find((m) => m.model_id === sel.modelId) ?? null : null;
+  useEffect(() => { setStartError(null); }, [sel.modelId]);
+  useEffect(() => {
+    if (!notice?.startsWith("Rebuilt as ")) return;
+    const timer = window.setTimeout(() => setNotice(null), 6000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+  const chooseMethod = (next: Method, nextDomain?: Domain) => {
+    setMode(modeForMethod(next).id);
+    if (next !== "fuzz") setVerificationMethod(next);
+    if (nextDomain) setDomain(nextDomain);
+  };
+  const selectRun = (run: RunOut) => {
+    chooseMethod(run.method, run.domain ?? undefined);
+    dispatch({ type: "selectRun", runId: run.run_id, modelId: run.model_id });
+  };
 
   return (
     <PropagationProvider key={`${sel.modelId}-${sel.runId}`}>
@@ -88,12 +121,14 @@ export function App() {
         </div>
       </aside>
       <main className="center">
+        {notice && <div className="banner" role="status">{notice}
+          <button className="secondary small" onClick={() => setNotice(null)}>Dismiss</button></div>}
         {sel.modelId === null && <Empty title="Select a model" text="Models are real ACT networks pinned by commit and sha256." />}
         {sel.modelId !== null && model.status === "pending" && <Empty title="Loading model through ACT…" text="" />}
         {model.status === "error" && (current && (current.source ?? "catalog") !== "catalog" && model.error instanceof ApiError
           && model.error.code === "model_load_failed"
           ? <RebuildNotice model={current} message={model.error.message}
-              onRebuilt={(m) => dispatch({ type: "selectModel", modelId: m.model_id })} />
+              onRebuilt={(m) => { dispatch({ type: "selectModel", modelId: m.model_id }); setNotice(`Rebuilt as ${m.model_id}`); }} />
           : <div className="error">Model load failed: {model.error.message}</div>)}
         {model.status === "success" && (
           <>
@@ -103,30 +138,43 @@ export function App() {
                   onSelectLayer={(layerId) => dispatch({ type: "selectLayer", layerId })} />
             </section>}
             <div data-tour="runs">
-            <RunsPanel
-              modelId={model.data.model_id}
-              method={activeMode.method}
+            {current && <RunsPanel key={current.model_id}
+              model={current}
+              method={method}
+              budget={budget} onBudget={setBudget}
+              busy={starting} onBusy={(busy) => { setStarting(busy); startingModel.current = busy ? selectedModel.current : null; }}
+              error={startError} onError={(error) => { if (selectedModel.current === startingModel.current) setStartError(error); }}
               fuzzOptions={fuzz.value}
               domain={domain} onDomain={setDomain} verify={verify} bab={bab}
               fuzzSettings={<>
                 {fuzz.query.isError && <div className="error">Fuzz defaults unavailable: {fuzz.query.error.message}</div>}
                 {fuzz.value && fuzz.defaults && <FuzzSettings value={fuzz.value} defaults={fuzz.defaults} onChange={fuzz.setValue} />}
               </>}
-              onMethod={(m) => setMode(modeForMethod(m).id)}
-              onSelect={(runId) => dispatch({ type: "selectRun", runId, modelId: model.data.model_id })}
-            />
+              onMethod={chooseMethod}
+              onPrepared={(target, note) => {
+                if (selectedModel.current !== current.model_id) return false;
+                selectedModel.current = target.model_id;
+                startingModel.current = target.model_id;
+                dispatch({ type: "selectModel", modelId: target.model_id });
+                setNotice(note);
+                return true;
+              }}
+              onSelect={(run) => {
+                if (selectedModel.current === current.model_id || selectedModel.current === run.model_id) selectRun(run);
+              }}
+            />}
             </div>
             <section className="panel modes" data-tour="modes">
               <nav className="tabs" role="tablist" aria-label="run mode">
                 {modes.map((m) => (
                   <button key={m.id} role="tab" aria-selected={mode === m.id} className={mode === m.id ? "tab active" : "tab"}
-                    disabled={lacks(m.capability) !== null} title={lacks(m.capability) ?? undefined}
+                    disabled={modeUnavailable(m.id, lacks) !== null} title={m.capabilities.map(lacks.details).filter(Boolean).join("\n") || undefined}
                     onClick={() => setMode(m.id)}>{m.label}</button>
                 ))}
               </nav>
               <div className="modebody">
-                {lacks(activeMode.capability) && <div className="banner warn"><b>Disabled on this ACT checkout.</b> {lacks(activeMode.capability)}</div>}
-                <activeMode.View sel={sel} model={model.data}
+                {modeUnavailable(mode, lacks) && <div className="banner warn">{modeUnavailable(mode, lacks)}</div>}
+                <activeMode.View sel={viewSelection} model={model.data} method={method} onMethod={chooseMethod}
                   onSelectLayer={(layerId) => dispatch({ type: "selectLayer", layerId })}
                   onSelectNeuron={(neuron) => { dispatch({ type: "selectNeuron", neuron }); if (neuron !== null) setTab("Neuron"); }} />
               </div>
@@ -148,10 +196,12 @@ export function App() {
           {shownTab === "Neuron" && <PropagationInspector sel={sel} model={model.data ?? null} />}
           {shownTab === "Assistant" && (
             <AssistantView sel={sel}
-              onNavigate={(layerId, neuron) => {
+              onNavigate={(context, layerId, neuron) => {
+                const run = runs.data?.runs.find((r) => r.run_id === context.run_id);
+                if (run) selectRun(run);
+                else { chooseMethod("interval"); dispatch({ type: "selectRun", runId: context.run_id ?? null, modelId: context.model_id }); }
                 dispatch({ type: "selectLayer", layerId });
                 if (neuron !== null) dispatch({ type: "selectNeuron", neuron });
-                setMode("Verification");
               }} />
           )}
           {shownTab === "Records" && <RecordsView runId={sel.runId} />}
@@ -163,10 +213,10 @@ export function App() {
         {model.status === "success" && (
           <div className="insphistory" data-tour="history">
             <RunHistory
+              key={model.data.model_id}
               modelId={model.data.model_id}
-              method={activeMode.method}
               selectedRun={sel.runId}
-              onSelect={(runId) => dispatch({ type: "selectRun", runId, modelId: model.data.model_id })}
+              onSelect={selectRun}
             />
           </div>
         )}

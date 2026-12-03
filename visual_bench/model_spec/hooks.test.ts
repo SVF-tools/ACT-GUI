@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { batchRows, rowCount } from "./hooks";
+import { batchRows, modelRows, rowCount } from "./hooks";
+
+describe("modelRows", () => {
+  it("uses source batch size, then query rows, then the single specification default", () => {
+    expect(modelRows({ params: { batch: 4, query_rows: 8 } })).toBe(4);
+    expect(modelRows({ params: { query_rows: 3 } })).toBe(3);
+    expect(modelRows({ params: {} })).toBe(1);
+    expect(modelRows({})).toBe(1);
+  });
+});
 
 describe("batchRows", () => {
   it("labels test images of a torch batch", () => {

@@ -6,6 +6,7 @@ import { keys } from "../shared/queryClient";
 import * as api from "./api";
 import { babDefaults, type BabValues } from "./babSettings";
 import type { VerifySettingsValue } from "./VerifySettings";
+export { METHOD_LABEL, runDomainLabel } from "./labels";
 
 export const useRuns = () => useQuery({ queryKey: keys.runs(), queryFn: api.runs });
 export const useRun = (id: string | null) =>

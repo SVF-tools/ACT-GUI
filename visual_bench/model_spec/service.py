@@ -10,6 +10,7 @@ import json
 import threading
 import uuid
 from dataclasses import asdict
+from datetime import datetime, timezone
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -23,6 +24,7 @@ from visual_bench.engine.service import EngineService
 from visual_bench.errors import AppError, bridge_error
 from visual_bench.model_spec import provenance as model_provenance
 from visual_bench.model_spec import schemas as S
+from visual_bench.records.store import now_iso
 from visual_bench.wire import Method, wire_numbers
 
 
@@ -39,6 +41,8 @@ class ModelService:
             entry = json.loads(meta.read_text())
             if "batch" in entry["params"]:  # recorded under an older method rule; eligibility follows the bridge
                 entry["methods"] = list(verify_methods(int(entry["params"]["batch"])))
+            if "created_at" not in entry:  # loaded before it was recorded: the metadata file's time
+                entry["created_at"] = datetime.fromtimestamp(meta.stat().st_mtime, timezone.utc).isoformat(timespec="milliseconds")
             self._derived[entry["id"]] = entry
 
     # -- catalog -------------------------------------------------------------
@@ -80,10 +84,11 @@ class ModelService:
 
     def models(self) -> list[S.ModelSummary]:
         commit = self.engine.info.commit
-        return [S.ModelSummary(model_id=m["id"], description=m["description"], act_path=m["act_path"],
+        return [S.ModelSummary(model_id=m["id"], title=m.get("title"), description=m["description"], act_path=m["act_path"],
                                sha256=m["sha256"], methods=self.methods(m), native=m["native"],
                                source=m.get("source", "catalog"), params=m.get("params", {}),
-                               built_with=m.get("built_with"), engine_check=self.engine_check(m, commit))
+                               built_with=m.get("built_with"), engine_check=self.engine_check(m, commit),
+                               created_at=m.get("created_at"))
                 for m in [*self.catalog["models"], *self._derived.values()]]
 
     # -- model sources (MSB-04) ----------------------------------------------
@@ -144,7 +149,8 @@ class ModelService:
                          "sha256": sha, "methods": list(verify_methods(built.input_rows)), "native": {},
                          "source": req.kind, "params": built.params,
                          "built_with": {"commit": self.engine.info.commit, "kind": src.kind, "remote": src.remote,
-                                        "branch": src.branch}}
+                                        "branch": src.branch},
+                         "created_at": now_iso()}
                 (self.models_root / f"{model_id}.meta.json").write_text(json.dumps(entry, indent=2))
                 self._derived[model_id] = entry
             else:
@@ -170,6 +176,32 @@ class ModelService:
         except (KeyError, ValueError) as err:
             raise AppError(422, "not_rebuildable", f"{model_id} lacks the source parameters to rebuild it: {err}") from err
         return self.load(req)
+
+    def batch(self, model_id: str, size: int) -> tuple[S.ModelSummary, bool]:
+        """The model's source as one tensor batch of `size` specifications: its own rows first, then the source's next
+        ones (test images after the last one; properties of the same network in benchmark order), as far as they go."""
+        entry = self.entry(model_id)
+        p = entry.get("params", {})
+        if entry.get("source") == "torch":
+            images = [int(x) for x in str(p["indices"]).split(",")] if "indices" in p else [int(p["index"])]
+            if size > len(images):
+                total = model_sources.dataset_sample(str(p["dataset"]), 0).size
+                images += [i for i in range(images[-1] + 1, total) if i not in images][:size - len(images)]
+            images = images[:size]
+            return self.load(S.LoadTorchRequest(kind="torch", source_id=str(p["source_id"]), index=images[0],
+                                                eps=float(p["eps"]), indices=images if len(images) > 1 else None))
+        if entry.get("source") == "vnnlib":
+            props = str(p["vnnlibs"]).split(",") if "vnnlibs" in p else [str(p["vnnlib"])]
+            if size > len(props):
+                network = [i.vnnlib for i in model_sources.vnnlib_instances()
+                           if i.benchmark == p["benchmark"] and i.onnx == p["onnx"]]
+                start = network.index(props[-1]) + 1 if props[-1] in network else 0
+                props += [v for v in network[start:] + network[:start] if v not in props][:size - len(props)]
+            props = props[:size]
+            return self.load(S.LoadVnnlibRequest(kind="vnnlib", benchmark=str(p["benchmark"]), onnx=str(p["onnx"]),
+                                                 vnnlib=props[0], vnnlibs=props if len(props) > 1 else None))
+        raise AppError(422, "not_batchable",
+                       f"{model_id} is a pinned example net with a fixed input specification; load a source to batch it")
 
     # -- descriptions ----------------------------------------------------------
     def describe(self, model_id: str) -> S.ModelDescriptionOut:

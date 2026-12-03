@@ -1,24 +1,37 @@
-import type { RunOut, RunRequest } from "../generated/wire";
+import { useState } from "react";
+import type { RunOut } from "../generated/wire";
 import { StopButton } from "../shared/ui/StopButton";
 import { snapshotUrl } from "./api";
 import { useRuns, useStopRun } from "./hooks";
 import { METHOD_LABEL, runDomainLabel } from "./labels";
-type Method = RunRequest["method"];
+export type RunFilter = "All" | "Fuzzing" | "Verification";
+export function filterRuns<T extends Pick<RunOut, "method" | "created_at">>(runs: T[], filter: RunFilter): T[] {
+  return runs.filter((r) => filter === "All" || (filter === "Fuzzing" ? r.method === "fuzz" : r.method !== "fuzz"))
+    .sort((a, b) => b.created_at.localeCompare(a.created_at));
+}
 
-// Past runs of the selected model for the current method; live updates share the query cache.
-export function RunHistory({ modelId, method, selectedRun, onSelect }: {
-  modelId: string; method: Method; selectedRun: string | null;
-  onSelect: (runId: string) => void;
+// Every run of the selected model, filterable by mode; live updates share the query cache.
+export function RunHistory({ modelId, selectedRun, onSelect }: {
+  modelId: string; selectedRun: string | null;
+  onSelect: (run: RunOut) => void;
 }) {
   const runs = useRuns();
+  const [filter, setFilter] = useState<RunFilter>("All");
   const all = runs.status === "success" ? runs.data.runs.filter((r) => r.model_id === modelId) : [];
-  const mine = all.filter((r) => r.method === method);
+  const mine = filterRuns(all, filter);
 
   return (
     <>
-      <h2>Run history <small>{modelId} · {METHOD_LABEL[method]} · {mine.length}</small></h2>
+      <h2>Run history {runs.isSuccess && <small>{all.length}</small>}</h2>
+      <p className="note">Every run of this model is recorded. Select one to show its result again; export it from the Records tab.</p>
+      <div className="seg" aria-label="Run history filter">
+        {(["All", "Fuzzing", "Verification"] as const).map((f) => <button key={f} className={filter === f ? "on" : ""}
+          aria-pressed={filter === f} onClick={() => setFilter(f)}>{f}</button>)}
+      </div>
+      {runs.isPending && <p className="note">Loading run history…</p>}
+      {runs.isError && <div className="error">{runs.error.message} <button className="secondary small" onClick={() => void runs.refetch()}>Retry</button></div>}
       <ul className="list">
-        {mine.length === 0 && <li className="note">No {method} runs yet for this model{all.length ? ` (${all.length} with other methods)` : ""}.</li>}
+        {runs.isSuccess && mine.length === 0 && <li className="note">{filter === "All" ? "No runs yet. Start a run from the Run panel." : `No ${filter.toLowerCase()} runs for this model. Choose All to see every method.`}</li>}
         {mine.map((r) => <RunItem key={r.run_id} run={r} active={r.run_id === selectedRun} onSelect={onSelect} />)}
       </ul>
     </>
@@ -26,7 +39,7 @@ export function RunHistory({ modelId, method, selectedRun, onSelect }: {
 }
 
 function RunItem({ run, active, onSelect }: {
-  run: RunOut; active: boolean; onSelect: (id: string) => void;
+  run: RunOut; active: boolean; onSelect: (run: RunOut) => void;
 }) {
   const stopRun = useStopRun();
   const verdict = run.result?.verdict;
@@ -36,8 +49,9 @@ function RunItem({ run, active, onSelect }: {
   const snapshot = !live && (run.status === "failed" || (diag?.warnings ?? 0) > 0 || (diag?.errors ?? 0) > 0);
   return (
     <li className={live ? "runitem live" : snapshot ? "runitem tools" : "runitem"}>
-      <button className={active ? "item active" : "item"} onClick={() => onSelect(run.run_id)}>
-        <span className="title">{run.run_id} <span className="muted">{run.method}{runDomainLabel(run)}</span></span>
+      <button className={active ? "item active" : "item"} onClick={() => onSelect(run)}>
+        <span className="title">{METHOD_LABEL[run.method]}{runDomainLabel(run)}</span>
+        <span className="sub mono">{run.run_id}</span>
         <span className="chips">
           <span className={`chip s-${run.status}`}>{run.status}</span>
           {verdict && <span className={`chip v-${verdict}`} title="ACT verdict">{verdict}</span>}

@@ -7,7 +7,7 @@ from pydantic import Field, model_validator
 
 from visual_bench.wire import WireNumber, Scalar, Method, Wire
 
-__all__ = ['NativeResult', 'BuiltWithOut', 'EngineCheck', 'ModelSummary', 'VnnlibInstanceOut', 'VnnlibBenchmarkOut', 'ClassifierSourceOut', 'SourcesOut', 'SampleOut', 'LoadVnnlibRequest', 'LoadTorchRequest', 'LoadModelRequest', 'LoadModelBody', 'ParamOut', 'LayerOut', 'InputSpecOut', 'OutputSpecOut', 'ModelDescriptionOut', 'ProvenanceTaskOut', 'TextVariantOut', 'InputProvenanceOut', 'ProvenanceStatus', 'ProvenanceOut', 'NearestRequest', 'InputNeighbourOut', 'NearestOut']
+__all__ = ['NativeResult', 'BuiltWithOut', 'EngineCheck', 'ModelSummary', 'VnnlibInstanceOut', 'VnnlibBenchmarkOut', 'ClassifierSourceOut', 'SourcesOut', 'SampleOut', 'LoadVnnlibRequest', 'LoadTorchRequest', 'LoadModelRequest', 'LoadModelBody', 'BatchRequest', 'ParamOut', 'LayerOut', 'InputSpecOut', 'OutputSpecOut', 'ModelDescriptionOut', 'ProvenanceTaskOut', 'TextVariantOut', 'InputProvenanceOut', 'ProvenanceStatus', 'ProvenanceOut', 'NearestRequest', 'InputNeighbourOut', 'NearestOut']
 
 
 class NativeResult(Wire):
@@ -28,6 +28,7 @@ EngineCheck = Literal["same_commit", "loads", "load_failed", "unchecked"]
 
 class ModelSummary(Wire):
     model_id: str
+    title: str | None = None  # short display name of a catalog model (fixtures/catalog.json); None: show model_id
     description: str
     act_path: str
     sha256: str
@@ -37,6 +38,7 @@ class ModelSummary(Wire):
     params: dict[str, Scalar] = {}  # how a vnnlib/torch model was built (benchmark, files, dataset, index, eps, ...)
     built_with: BuiltWithOut | None = None  # None for catalog models and models built before it was recorded
     engine_check: EngineCheck | None = None
+    created_at: str | None = None  # when a built model was first loaded (ISO 8601); None for catalog models
 
 class VnnlibInstanceOut(Wire):
     onnx: str  # one path, or one per network of a multi-network property, comma-separated in network order
@@ -104,6 +106,10 @@ LoadModelRequest = Annotated[Union[LoadVnnlibRequest, LoadTorchRequest], Field(d
 
 class LoadModelBody(Wire):
     source: LoadModelRequest
+
+class BatchRequest(Wire):
+    """POST /api/models/{model_id}/batch: the model's source as one tensor batch of `size` specifications (input rows)."""
+    size: int = Field(ge=1, le=64)
 
 class ParamOut(Wire):
     name: str

@@ -1,6 +1,7 @@
 import { exportUrl } from "./api";
 import { Empty } from "../shared/ui/Empty";
 import { useRecord } from "./hooks";
+import { METHOD_LABEL, runDomainLabel } from "../verification/hooks";
 
 export function RecordsView({ runId }: { runId: string | null }) {
   const q = useRecord(runId);
@@ -14,7 +15,7 @@ export function RecordsView({ runId }: { runId: string | null }) {
         <span>model</span><b>{r.model_id}</b>
         <span>model sha256</span><b className="mono">{r.model_sha256.slice(0, 20)}…</b>
         <span>ACT commit</span><b className="mono">{r.act_commit?.slice(0, 12)}</b>
-        <span>method</span><b>{r.method} · budget {r.time_budget_s}s</b>
+        <span>method</span><b>{METHOD_LABEL[r.method]}{runDomainLabel(r)} · time budget {r.time_budget_s}s</b>
         <span>status</span><b>{r.status}</b>
         <span>created</span><b>{r.created_at}</b>
         <span>finished</span><b>{r.finished_at ?? "—"}</b>

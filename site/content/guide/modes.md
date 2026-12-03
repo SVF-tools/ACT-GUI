@@ -14,6 +14,8 @@ ACT can prove a property, search for a counterexample, or check another verifier
 
 ## Verification
 
+In the online workbench, **Verification** is one mode with two methods: `verify_once` and **BaB**. `verify_once` runs one sound abstract pass and can return `UNKNOWN` when its bounds are too loose. BaB splits the problem until each part is decided or the time or node budget runs out. The workbench keeps the method inside the Verification run panel, rather than using a separate BaB tab.
+
 Single-pass verification propagates bounds once and decides the property from them.
 
 ```bash

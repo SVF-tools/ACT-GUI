@@ -20,13 +20,13 @@ export const TOUR_STEPS: readonly TourStep[] = [
   {
     target: "load",
     title: "1 · Build and load a model",
-    body: "Pick a Torch image classifier with a test image and eps (or a VNN-COMP ONNX + VNN-LIB instance), then press Build and load. Each image/eps choice becomes its own model snapshot. The tour continues on the loaded model.",
+    body: "Load a VNN-LIB instance, or choose Image classifier to build an ONNX classifier with a test image and eps. Each choice becomes its own model snapshot. The tour continues on the loaded model.",
     waitFor: "model",
   },
   {
     target: "models",
     title: "2 · Your models",
-    body: "The model you just built is now active. Pinned catalog networks and every model you load are listed here; click one later to switch.",
+    body: "The model you just loaded is now active. Examples lists ACT example networks; Loaded lists your model snapshots, newest first. Select one later to switch.",
   },
   {
     target: "network",
@@ -37,13 +37,13 @@ export const TOUR_STEPS: readonly TourStep[] = [
   {
     target: "runs",
     title: "4 · Configure and run ACT",
-    body: "Choose a method (fuzzing, interval verification, or BaB), set the budget and its options, then press Run ACT. A running job can be stopped from the run history.",
+    body: "Choose Fuzzing or Verification. Verification offers verify_once with an abstract domain, or BaB. Set the time budget and tensor batch B, then press Start fuzzing or Start verification. A running job can be stopped from Run history.",
     missing: "Run settings appear once a model is selected.",
   },
   {
     target: "modes",
     title: "5 · Read the results",
-    body: "Fuzzing shows mutated inputs, coverage, and counterexamples live; Verification shows the ACT verdict and per-layer bounds; BaB shows the branch-and-bound search.",
+    body: "Fuzzing shows mutated inputs, coverage, and counterexamples live. Verification shows ACT's verdict, then per-layer bounds for verify_once or the search tree for BaB. UNKNOWN offers next steps without starting another run.",
     missing: "Result views appear once a model is selected.",
   },
   {
@@ -55,7 +55,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
   {
     target: "history",
     title: "7 · Run history",
-    body: "Every run of the active model and method. Click one to reopen its results; live runs update as ACT commits events.",
+    body: "Every run of the active model stays here across all methods. Filter by All, Fuzzing, or Verification. Select a run to reopen its result in the right mode and method; export it from Records.",
     missing: "Run history appears once a model is selected.",
   },
   {
@@ -66,7 +66,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
   {
     target: "context",
     title: "9 · Research context",
-    body: "The current model, run, layer, and index. Every view and the assistant use this same context. Engine and Gurobi status sit beside it.",
+    body: "The current model, run, layer, and neuron. Every view and the assistant use this same context. Engine and Gurobi status sit beside it.",
   },
   {
     target: "guide",

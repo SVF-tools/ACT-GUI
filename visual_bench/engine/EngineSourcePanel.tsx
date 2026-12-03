@@ -7,11 +7,26 @@ import { Empty } from "../shared/ui/Empty";
 const BASELINE = "";
 const OTHER = "__other__";
 
-export function sourceLabel(s: EngineSourceOut): string {
-  return s.kind === "baseline" ? "pinned baseline" : `${s.remote}/${s.branch}`;
+export function sourceLabel(s: EngineSourceOut, expectedCommit?: string | null): string {
+  return s.kind === "baseline" ? `Pinned baseline (ACT ${(expectedCommit ?? s.commit)?.slice(0, 8) ?? "unknown"})`
+    : `${s.remote}/ACT · ${s.branch} · ${s.commit?.slice(0, 8) ?? "unknown"}`;
 }
 
-export function EngineSourcePanel() {
+export function UpstreamComparison({ source }: { source: EngineSourceOut }) {
+  const upstream = source.upstream;
+  if (!upstream) return null;
+  const name = `${upstream.remote}/ACT ${upstream.branch} (${upstream.commit.slice(0, 8)})`;
+  if (upstream.changed_files.length === 0) return <p className="note">Same code as {name}.</p>;
+  return <>
+    {source.branch === "act-gui-integration" && <p className="note">Upstream main plus pending fixes.</p>}
+    <details>
+    <summary>{name} + changes in {upstream.changed_files.length} {upstream.changed_files.length === 1 ? "file" : "files"}</summary>
+    <ul className="engine-files mono">{upstream.changed_files.map((file) => <li key={file}>{file}</li>)}</ul>
+    </details>
+  </>;
+}
+
+export function EngineSourcePanel({ expectedCommit }: { expectedCommit: string | null }) {
   const sources = useEngineSources();
   const switcher = useSwitchEngine();
   const checker = useCheckEngine();
@@ -23,7 +38,10 @@ export function EngineSourcePanel() {
   const [err, setErr] = useState<string | null>(null);
 
   const active = sources.data?.active;
-  const chosenRemote = remote ?? active?.remote ?? BASELINE;
+  // An active engine staged from an unlisted repository (an operator overlay, or a remote since removed) has no
+  // branches to list: the form then starts on the pinned baseline.
+  const listed = sources.data?.remotes.some((r) => r.name === active?.remote) ? active?.remote : undefined;
+  const chosenRemote = remote ?? listed ?? BASELINE;
   const repo = chosenRemote === OTHER ? (url ? { url } : null) : chosenRemote === BASELINE ? null : { remote: chosenRemote };
   const branches = useEngineBranches(repo);
   const list = branches.data?.branches ?? [];
@@ -64,18 +82,10 @@ export function EngineSourcePanel() {
 
   return (
     <div className="license">
-      <div className="kv">
-        <span>active</span><b>{sourceLabel(active)}</b>
-        {active.kind === "branch" && <>
-          <span>commit</span><b className="mono">{active.commit?.slice(0, 12)}</b>
-          <span>switched</span><b>{active.switched_at}</b>
-        </>}
-      </div>
-
       <form className="licform" onSubmit={(e) => { e.preventDefault(); if (ready && !isCurrent) void apply(); }}>
         <label>Repository
           <select value={chosenRemote} onChange={(e) => { setRemote(e.target.value); setBranch(null); setErr(null); }}>
-            <option value={BASELINE}>Pinned baseline</option>
+            <option value={BASELINE}>Pinned baseline (ACT {expectedCommit?.slice(0, 8) ?? "unknown"})</option>
             {sources.data.remotes.map((r) => <option key={r.name} value={r.name} title={r.url}>{r.name}</option>)}
             {sources.data.custom_allowed && <option value={OTHER}>Other repository…</option>}
           </select>
@@ -102,9 +112,10 @@ export function EngineSourcePanel() {
             )}
           </label>
         )}
+        <p className="note">Switching changes the ACT engine for every user of this workbench.</p>
         <div className="actions">
           <button type="button" className="secondary" disabled={!ready || busy} onClick={() => void check()}>
-            {checker.isPending ? "Checking ACT API…" : "Check API"}
+            {checker.isPending ? "Checking compatibility…" : "Check compatibility"}
           </button>
           <button type="submit" className="primary" disabled={!ready || isCurrent || busy}>
             {switcher.isPending ? "Switching and restarting…" : isCurrent ? "Active" : "Switch"}
@@ -116,15 +127,15 @@ export function EngineSourcePanel() {
         <div className={`banner ${!checked.info.usable ? "bad" : checked.info.api_checks.some((c) => !c.ok) ? "warn" : "good"}`}>
           <b>{checked.info.usable ? `ACT ${checked.info.commit?.slice(0, 12)} imports.` : "ACT cannot be imported from this checkout."}</b>
           {checked.info.diagnostics.filter((d) => d.code !== "version_mismatch").map((d) => <div key={d.code}>{d.message}</div>)}
-          <ApiChecks checks={checked.info.api_checks} />
+          <UpstreamComparison source={checked.info.source} />
+          <ApiChecks checks={checked.info.api_checks} capabilities={checked.info.capabilities} />
         </div>
       )}
 
       <p className="note">
-        Any https git repository of an ACT fork can be entered; once its branch imports as ACT it is listed for everyone.
-        Check API stages the branch head and verifies every ACT function the workbench calls, without switching.
-        Switching restarts the workbench onto that checkout for every user (refused while runs are active); features whose
-        API checks fail are disabled. Results on a commit other than the pinned baseline are not baseline-certified.
+        Check compatibility downloads the branch head and tests every ACT function the workbench calls, without switching.
+        Switch restarts the workbench on that ACT for every user; features whose checks fail are turned off.
+        Results on a commit other than the pinned baseline are not baseline-certified.
       </p>
     </div>
   );

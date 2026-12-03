@@ -28,6 +28,8 @@ flowchart TB
 
 Plusieurs propriétés peuvent partager un même réseau. La synthèse de modèles les fusionne en un seul Net en lots, avec une ligne par propriété, qu'ACT vérifie ensemble.
 
+La même conception tensorielle est utilisée par l'atelier en ligne. Les contraintes d'entrée et les contrôles de propriété de sortie sont intégrés comme couches non entraînables. Une itération tensorielle par lots traite B instances de spécification, avec des pas de mutation dérivés de la plage faisable de chaque spécification et une échelle partagée, isotrope ou anisotrope par dimension. Dans ACT-GUI, `verify_once` borne chaque spécification du lot en une seule passe.
+
 ---
 
 ## Vérifier un ACT Net {#verifying-an-act-net}

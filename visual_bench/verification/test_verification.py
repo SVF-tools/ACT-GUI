@@ -89,7 +89,9 @@ def test_domain_run_records_domain_and_has_no_interval_native_reference(client: 
     assert run["domain"] == "hybridz" and run["result"]["act_status"] == "CERTIFIED"
     assert run["native_reference"] is None and run["matches_native"] is None
     layers = client.get(f"/api/runs/{run_id}/layers").json()
-    assert layers["method"] == "interval" and layers["provenance"]["transfer_function"] == "interval"
+    assert layers["method"] == "hybridz" and layers["provenance"]["domain"] == "hybridz"
+    assert layers["provenance"]["act_call"] == \
+        "act.back_end.verifier.verify_once under act.pipeline.gui.act_gui.observe"
     default = client.post("/api/runs", json={"model_id": "range_check", "method": "interval"}).json()
     assert default["domain"] == "interval"
     follow_to_end(client, default["run_id"])

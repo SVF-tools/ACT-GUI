@@ -9,6 +9,7 @@ restarts itself (restart_service) after its response is sent.
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 import sys
@@ -19,7 +20,7 @@ from pathlib import Path
 from typing import Callable
 
 from engine_bridge.contracts import BridgeError, EngineInfo
-from engine_bridge.engine_session import (act_root, fetch_checkout, list_branches, probe, probe_isolated,
+from engine_bridge.engine_session import (act_root, compare_upstream, fetch_checkout, list_branches, probe, probe_isolated,
                                           remove_checkouts)
 from visual_bench.engine import schemas as S
 from visual_bench.engine.solver_license import GurobiLicense
@@ -28,6 +29,32 @@ from visual_bench.records.store import now_iso
 
 BASELINE = S.EngineSourceOut(kind="baseline")
 MAX_CUSTOM_REMOTES = 10  # remembered user-entered repositories, not counting protected owners
+logger = logging.getLogger(__name__)
+
+# What each bridge capability lets a user do, shown instead of its identifier in the Engine tab and gating notes.
+CAPABILITY_LABELS = {
+    "model.load_json": "Open ACT nets",
+    "spec.read": "Read input and output specifications",
+    "verify.interval": "verify_once with the interval domain",
+    "verify.center_check": "verify_once counterexample check at the box center",
+    "verify.dual": "verify_once with the dual domain",
+    "verify.dual.options": "Dual settings (alpha optimization)",
+    "verify.hybridz": "verify_once with the HybridZ domain",
+    "verify.bab": "Branch and bound (BaB)",
+    "verify.bab.options": "BaB settings",
+    "fuzz.actfuzzer": "Fuzzing (ACTFuzzer)",
+    "fuzz.control": "Live fuzzing control (pause, resume, retune)",
+    "inspect.layer_bounds.interval": "Interval bounds per layer",
+    "observe.propagation": "Per-neuron propagation records",
+    "source.vnnlib": "Load VNN-LIB instances",
+    "source.vnnlib.multi_network": "VNN-LIB properties over several networks",
+    "source.vnnlib.integer_inputs": "VNN-LIB integer-cast inputs",
+    "source.onnx_classifier": "Build models from ONNX image classifiers",
+    "events.bab_nodes": "Live BaB search tree",
+    "events.bab_summary": "BaB run summary",
+    "control.pause_step_split": "Pause, step and split BaB nodes",
+    "geometry.projection": "Geometry projections",
+}
 
 # https only, no credentials, query or fragment: rules out file://, ssh and git's ext:: command transport.
 _REPO_URL = re.compile(r"https://(?P<host>[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)(?::\d{1,5})?(?P<path>(?:/[A-Za-z0-9._~-]+)+)/?")
@@ -218,6 +245,15 @@ class EngineService:
             raise bridge_error(err, 404 if err.code == "branch_not_found" else 502) from err
         source = S.EngineSourceOut(kind="branch", remote=name, url=co.url, branch=co.branch, commit=co.commit,
                                    switched_at=now_iso())
+        if self.remotes:
+            upstream_name, upstream_url = next(iter(self.remotes.items()))
+            try:
+                commit, changed_files = compare_upstream(co.path, upstream_url)
+                source.upstream = S.UpstreamDiffOut(remote=upstream_name, branch="main", commit=commit,
+                                                    changed_files=changed_files, compared_at=now_iso())
+            except Exception:
+                logger.warning("Could not compare ACT %s/%s with %s/main", name, co.branch, upstream_name,
+                               exc_info=True)
         info = probe_isolated(self.expected_commit, co.path)
         if custom and info.usable:  # offer it to every user from now on
             self._remember(name, url)
@@ -228,4 +264,6 @@ class EngineService:
         d = asdict(info)
         d["usable"] = info.usable
         d["source"] = source
+        for cap in d["capabilities"]:
+            cap["label"] = CAPABILITY_LABELS.get(cap["name"], cap["name"])
         return S.EngineInfoOut.model_validate(d)

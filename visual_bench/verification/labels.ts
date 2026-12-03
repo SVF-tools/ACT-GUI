@@ -1,8 +1,9 @@
 import type { RunOut, RunRequest } from "../generated/wire";
 type Method = RunRequest["method"];
 export const METHOD_LABEL: Record<Method, string> = {
-  fuzz: "fuzz (ACTFuzzer)", interval: "verify (verify_once)", bab: "BaB (verify_bab_batched)",
+  fuzz: "fuzzing", interval: "verify_once", bab: "BaB",
 };
+export const DOMAIN_LABEL = { interval: "interval", dual: "dual", hybridz: "HybridZ" } as const;
 
 // ACT's BaB solver tiers (bab_solver_tier): lp bounds every wave with interval bounds and its LP solver.
 export const BAB_TIER_LABEL: Record<string, string> = {
@@ -16,5 +17,5 @@ export function runDomainLabel(run: Pick<RunOut, "domain" | "dual" | "bab">): st
   if (typeof tier === "string") return ` · ${BAB_TIER_LABEL[tier] ?? tier}`;
   if (!run.domain) return "";
   const alpha = run.dual?.alpha ?? "fixed";
-  return ` · ${run.domain}${alpha === "fixed" ? "" : ` · ${ALPHA_LABEL[alpha]}${run.dual?.iterations ?? ""}`}`;
+  return ` · ${DOMAIN_LABEL[run.domain]}${alpha === "fixed" ? "" : ` · ${ALPHA_LABEL[alpha]}${run.dual?.iterations ?? ""}`}`;
 }

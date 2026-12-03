@@ -4,27 +4,28 @@ import { AnalysisView } from "../analysis/AnalysisView";
 import { BabView } from "../bab/BabView";
 import { FuzzView } from "../fuzzing/FuzzView";
 import { VerdictBanner } from "../verification/VerdictBanner";
+import { useRun } from "../verification/hooks";
 import type { Selection } from "./selection";
 
-export type ModeId = "Fuzzing" | "Verification" | "BaB";
+export type ModeId = "Fuzzing" | "Verification";
 export type Method = RunRequest["method"];
 type ModeProps = {
   sel: Selection;
   model: ModelDescriptionOut;
   onSelectLayer: (id: number) => void;
   onSelectNeuron: (neuron: number | null) => void;
+  method: Method;
+  onMethod: (method: Method, domain?: NonNullable<RunRequest["domain"]>) => void;
 };
 
 function VerificationMode(props: ModeProps) {
+  const run = useRun(props.sel.runId);
+  const method = run.data?.method ?? props.method;
   return createElement(Fragment, null,
-    createElement(VerdictBanner, { runId: props.sel.runId, model: props.model }),
-    createElement(AnalysisView, props));
-}
-
-function BabMode({ sel, model }: ModeProps) {
-  return createElement(Fragment, null,
-    createElement(VerdictBanner, { runId: sel.runId, model }),
-    createElement(BabView, { runId: sel.runId, model }));
+    createElement(VerdictBanner, { runId: props.sel.runId, model: props.model, onMethod: props.onMethod }),
+    method === "bab"
+      ? createElement(BabView, { runId: props.sel.runId, model: props.model })
+      : createElement(AnalysisView, props));
 }
 
 function FuzzMode({ sel, model }: ModeProps) {
@@ -32,12 +33,15 @@ function FuzzMode({ sel, model }: ModeProps) {
 }
 
 // capability: the engine capability (bridge API checks) a mode needs to run ACT.
-export const modes: readonly { id: ModeId; label: string; method: Method; capability: string; View: ComponentType<ModeProps> }[] = [
-  { id: "Fuzzing", label: "Fuzzing", method: "fuzz", capability: "fuzz.actfuzzer", View: FuzzMode },
-  { id: "Verification", label: "Verification", method: "interval", capability: "verify.interval", View: VerificationMode },
-  { id: "BaB", label: "BaB", method: "bab", capability: "verify.bab", View: BabMode },
+export const modes: readonly { id: ModeId; label: string; capabilities: readonly string[]; View: ComponentType<ModeProps> }[] = [
+  { id: "Fuzzing", label: "Fuzzing", capabilities: ["fuzz.actfuzzer"], View: FuzzMode },
+  { id: "Verification", label: "Verification", capabilities: ["verify.interval", "verify.bab"], View: VerificationMode },
 ];
 
 export const defaultMode: ModeId = "Verification";
-export const modeForMethod = (method: Method) => modes.find((mode) => mode.method === method)!;
+export const modeForMethod = (method: Method) => modeForId(method === "fuzz" ? "Fuzzing" : "Verification");
 export const modeForId = (id: ModeId) => modes.find((mode) => mode.id === id)!;
+export const modeUnavailable = (id: ModeId, lacks: (capability: string) => string | null) => {
+  const reasons = modeForId(id).capabilities.map(lacks);
+  return reasons.every((reason) => reason !== null) ? reasons.join("; ") : null;
+};

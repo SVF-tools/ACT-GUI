@@ -4,7 +4,7 @@ layout: home
 hero:
   name: ACT
   text: Abstract Constraint Transformation
-  tagline: A testing and verification framework for neural networks. Load a model and a specification, search for counterexamples, and prove properties with sound abstract interpretation and branch-and-bound.
+  tagline: A testing and verification framework for neural networks, with tensor-based batch fuzzing and verification. Load a model and a specification, search for counterexamples, and prove properties with sound abstract interpretation and branch-and-bound.
   actions:
     - theme: brand
       text: Get Started
@@ -25,6 +25,8 @@ features:
     details: Refine undecided properties by splitting neurons or inputs, with batched subproblems, several branching heuristics and LP, dual or MILP bounding.
   - title: Whitebox fuzzing
     details: ACTFuzzer searches for violations on the GPU with gradient-guided mutations, adaptive perturbation scaling and neuron coverage.
+  - title: Tensor-based batch fuzzing and verification
+    details: Input constraints and property checks become non-trainable layers of the network, so one tensor iteration fuzzes or verifies B specifications at once. Mutation steps follow each specification's feasible range, isotropic or anisotropic (ASE 2026).
   - title: Checked counterexamples
     details: Every counterexample, from fuzzing or verification, is checked on the concrete model against the same input and output specification before it is reported.
   - title: Verifier validation
