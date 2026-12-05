@@ -23,7 +23,8 @@ class BuiltWithOut(Wire):
     branch: str | None = None
 
 # Whether a built model's ACT net loads on the active engine: built on the same commit, loaded (or failed to load)
-# when it was first described on this commit, or not tried yet. Catalog models are pinned files: None.
+# when it was described on this commit ("loads" also once this commit wrote the same bytes again), or not tried yet.
+# Catalog models are pinned files: None.
 EngineCheck = Literal["same_commit", "loads", "load_failed", "unchecked"]
 
 class ModelSummary(Wire):
@@ -38,6 +39,9 @@ class ModelSummary(Wire):
     params: dict[str, Scalar] = {}  # how a vnnlib/torch model was built (benchmark, files, dataset, index, eps, ...)
     built_with: BuiltWithOut | None = None  # None for catalog models and models built before it was recorded
     engine_check: EngineCheck | None = None
+    # For a built model the active engine failed to load: the newest model built from the same source settings that the
+    # active engine built or loads (made by Rebuild, the loader or a batch). The workbench opens it in its place.
+    rebuilt_as: str | None = None
     created_at: str | None = None  # when a built model was first loaded (ISO 8601); None for catalog models
 
 class VnnlibInstanceOut(Wire):

@@ -391,6 +391,7 @@ export type ModelId2 = string
 export type ElapsedS4 = number
 export type Nodes1 = (number | null)
 export type Status5 = string
+export type RebuiltAs = (string | null)
 export type Sha2561 = string
 export type Source2 = ("catalog" | "vnnlib" | "torch")
 export type Title1 = (string | null)
@@ -1534,6 +1535,7 @@ methods: Methods
 model_id: ModelId2
 native: Native
 params?: Params1
+rebuilt_as?: RebuiltAs
 sha256: Sha2561
 source?: Source2
 title?: Title1

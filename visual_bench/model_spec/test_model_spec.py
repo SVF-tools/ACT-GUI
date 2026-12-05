@@ -45,24 +45,37 @@ def test_model_from_another_engine_is_flagged_when_it_fails_to_load_and_rebuilds
     models = tmp_path / "models"
     old_id = "torch-000000000000"
     (models / f"{old_id}.json").write_text('{"layers": [{"id": 0, "kind": "NOT_AN_ACT_LAYER"}]}')
+    elsewhere = {"commit": "0" * 40, "kind": "branch", "remote": "elsewhere", "branch": "old"}
     meta = {**json.loads((models / f"{m['model_id']}.meta.json").read_text()), "id": old_id,
             "act_path": f"workbench-models/{old_id}.json", "sha256": file_sha256(models / f"{old_id}.json"),
-            "built_with": {"commit": "0" * 40, "kind": "branch", "remote": "elsewhere", "branch": "old"}}
+            "built_with": elsewhere}
     (models / f"{old_id}.meta.json").write_text(json.dumps(meta))
     restarted = TestClient(create_app(tmp_path / "records"))
 
-    def check() -> str:
-        return next(x for x in restarted.get("/api/models").json() if x["model_id"] == old_id)["engine_check"]
+    def link(app: TestClient) -> tuple[str, str | None]:
+        s = next(x for x in app.get("/api/models").json() if x["model_id"] == old_id)
+        return s["engine_check"], s["rebuilt_as"]
 
-    assert check() == "unchecked"
+    assert link(restarted) == ("unchecked", None)
     failed = restarted.get(f"/api/models/{old_id}")
     assert failed.status_code >= 400 and failed.json()["error"]["code"] == "model_load_failed"
-    assert check() == "load_failed"
+    # The loaded model from the same source settings, built by the active engine, is the old model's rebuild.
+    assert link(restarted) == ("load_failed", m["model_id"])
 
     rebuilt = restarted.post(f"/api/models/{old_id}/rebuild")
     assert rebuilt.status_code == 200 and rebuilt.json()["model_id"] == m["model_id"]  # same source, same content
     assert rebuilt.json()["engine_check"] == "same_commit"
     assert restarted.post("/api/models/bab_deep_mlp/rebuild").json()["error"]["code"] == "not_rebuildable"
+
+    # Recorded as built elsewhere and not tried here, the same bytes are no rebuild until the active engine writes them.
+    built = models / f"{m['model_id']}.meta.json"
+    built.write_text(json.dumps({**json.loads(built.read_text()), "built_with": elsewhere}))
+    again = TestClient(create_app(tmp_path / "records"))
+    assert again.get(f"/api/models/{old_id}").json()["error"]["code"] == "model_load_failed"
+    assert link(again) == ("load_failed", None)
+    rebuilt = again.post(f"/api/models/{old_id}/rebuild")
+    assert (rebuilt.status_code, rebuilt.json()["model_id"], rebuilt.json()["engine_check"]) == (200, m["model_id"], "loads")
+    assert link(again) == ("load_failed", m["model_id"])
 
 def test_batch_grows_and_shrinks_a_source_as_one_tensor_batch(client: TestClient):
     sources_or_skip(client)

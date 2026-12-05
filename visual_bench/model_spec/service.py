@@ -35,7 +35,8 @@ class ModelService:
         self.engine = engine
         self._lock = threading.Lock()
         self._derived: dict[str, dict[str, Any]] = {}
-        # (model_id, ACT commit) -> whether ACT loaded the built net when it was described on that commit.
+        # (model_id, ACT commit) -> whether that commit loads the built net: the outcome of describing it there, or True
+        # once that commit has written the same bytes again (a rebuild or repeated load) and no describe failed.
         self._load_checks: dict[tuple[str, str | None], bool] = {}
         for meta in sorted(models_root.glob("*.meta.json")) if models_root.is_dir() else ():
             entry = json.loads(meta.read_text())
@@ -84,12 +85,30 @@ class ModelService:
 
     def models(self) -> list[S.ModelSummary]:
         commit = self.engine.info.commit
+        rebuilt = self._rebuilt(commit)
         return [S.ModelSummary(model_id=m["id"], title=m.get("title"), description=m["description"], act_path=m["act_path"],
                                sha256=m["sha256"], methods=self.methods(m), native=m["native"],
                                source=m.get("source", "catalog"), params=m.get("params", {}),
                                built_with=m.get("built_with"), engine_check=self.engine_check(m, commit),
-                               created_at=m.get("created_at"))
+                               rebuilt_as=rebuilt.get(m["id"]), created_at=m.get("created_at"))
                 for m in [*self.catalog["models"], *self._derived.values()]]
+
+    def _rebuilt(self, commit: str | None) -> dict[str, str]:
+        """Built models the active commit failed to load -> the newest model it built or loads from the same source
+        settings, however that rebuild was made (Rebuild, the loader or a batch)."""
+        latest: dict[str, str] = {}
+        failed: dict[str, str] = {}
+        for m in sorted(self._derived.values(), key=lambda m: m["created_at"]):
+            try:
+                source = self._source_request(m).model_dump_json()
+            except AppError:
+                continue
+            check = self.engine_check(m, commit)
+            if check in ("same_commit", "loads"):
+                latest[source] = m["id"]
+            elif check == "load_failed":
+                failed[m["id"]] = source
+        return {model_id: latest[source] for model_id, source in failed.items() if source in latest}
 
     # -- model sources (MSB-04) ----------------------------------------------
     def sources(self) -> S.SourcesOut:
@@ -155,27 +174,29 @@ class ModelService:
                 self._derived[model_id] = entry
             else:
                 tmp.unlink(missing_ok=True)
+                # The active ACT has just written exactly these bytes, so it loads them unless a describe failed.
+                self._load_checks.setdefault((model_id, self.engine.info.commit), True)
         return next(m for m in self.models() if m.model_id == model_id), created
 
-    def rebuild(self, model_id: str) -> tuple[S.ModelSummary, bool]:
-        """Build a built model again from its recorded source parameters on the active ACT engine."""
-        entry = self.entry(model_id)
+    def _source_request(self, entry: dict[str, Any]) -> S.LoadVnnlibRequest | S.LoadTorchRequest:
+        """The source request a built model was made from, read back from its recorded parameters."""
         p = entry.get("params", {})
         try:
             if entry.get("source") == "torch":
                 indices = [int(x) for x in str(p["indices"]).split(",")] if "indices" in p else None
-                req: S.LoadVnnlibRequest | S.LoadTorchRequest = S.LoadTorchRequest(
-                    kind="torch", source_id=str(p["source_id"]), index=int(p["index"]), eps=float(p["eps"]),
-                    indices=indices)
-            elif entry.get("source") == "vnnlib":
-                req = S.LoadVnnlibRequest(kind="vnnlib", benchmark=str(p["benchmark"]), onnx=str(p["onnx"]),
-                                          vnnlib=str(p["vnnlib"]),
-                                          vnnlibs=str(p["vnnlibs"]).split(",") if "vnnlibs" in p else None)
-            else:
-                raise AppError(422, "not_rebuildable", f"{model_id} is a pinned catalog model, not built by the workbench")
+                return S.LoadTorchRequest(kind="torch", source_id=str(p["source_id"]), index=int(p["index"]),
+                                          eps=float(p["eps"]), indices=indices)
+            if entry.get("source") == "vnnlib":
+                return S.LoadVnnlibRequest(kind="vnnlib", benchmark=str(p["benchmark"]), onnx=str(p["onnx"]),
+                                           vnnlib=str(p["vnnlib"]),
+                                           vnnlibs=str(p["vnnlibs"]).split(",") if "vnnlibs" in p else None)
         except (KeyError, ValueError) as err:
-            raise AppError(422, "not_rebuildable", f"{model_id} lacks the source parameters to rebuild it: {err}") from err
-        return self.load(req)
+            raise AppError(422, "not_rebuildable", f"{entry['id']} lacks the source parameters to rebuild it: {err}") from err
+        raise AppError(422, "not_rebuildable", f"{entry['id']} is a pinned catalog model, not built by the workbench")
+
+    def rebuild(self, model_id: str) -> tuple[S.ModelSummary, bool]:
+        """Build a built model again from its recorded source parameters on the active ACT engine."""
+        return self.load(self._source_request(self.entry(model_id)))
 
     def batch(self, model_id: str, size: int) -> tuple[S.ModelSummary, bool]:
         """The model's source as one tensor batch of `size` specifications: its own rows first, then the source's next
