@@ -1,5 +1,22 @@
+import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
-import { batchRows, modelRows, rowCount } from "./hooks";
+import { keys } from "../shared/queryClient";
+import { batchRows, modelRows, refreshModelList, rowCount } from "./hooks";
+
+describe("refreshModelList", () => {
+  it("refetches the model list without touching model descriptions or their provenance", async () => {
+    const client = new QueryClient();
+    try {
+      for (const key of [keys.models(), keys.model("old"), keys.provenance("old")]) client.setQueryData(key, {});
+      await refreshModelList(client);
+      expect(client.getQueryState(keys.models())?.isInvalidated).toBe(true);
+      expect(client.getQueryState(keys.model("old"))?.isInvalidated).toBe(false);
+      expect(client.getQueryState(keys.provenance("old"))?.isInvalidated).toBe(false);
+    } finally {
+      client.clear();
+    }
+  });
+});
 
 describe("modelRows", () => {
   it("uses source batch size, then query rows, then the single specification default", () => {

@@ -50,7 +50,10 @@ export function App() {
   const [tab, setTab] = useState<Tab>("Engine");
   const [touring, setTouring] = useState(tourPending);
   const models = useModels();
-  const model = useModel(sel.modelId);
+  const current = models.status === "success" ? models.data.find((m) => m.model_id === sel.modelId) ?? null : null;
+  // A built model the active ACT cannot load opens as its rebuild there (effect below), without loading its own net.
+  const rebuiltAs = current?.engine_check === "load_failed" ? current.rebuilt_as ?? null : null;
+  const model = useModel(rebuiltAs === null ? sel.modelId : null);
   const fuzz = useFuzzConfiguration();
   const verify = useVerifyConfiguration();
   const bab = useBabConfiguration();
@@ -78,8 +81,13 @@ export function App() {
     : (["interval", "bab"] as const).find((m) => lacks(`verify.${m}`) === null);
   useEffect(() => { if (fallbackMethod) setVerificationMethod(fallbackMethod); }, [fallbackMethod]);
   useLiveRuns();
-  const current = models.status === "success" ? models.data.find((m) => m.model_id === sel.modelId) ?? null : null;
   useEffect(() => { setStartError(null); }, [sel.modelId]);
+  const replaced = current?.model_id ?? null;
+  useEffect(() => {
+    if (rebuiltAs === null || replaced === null) return;
+    dispatch({ type: "selectModel", modelId: rebuiltAs });
+    setNotice(`Rebuilt as ${rebuiltAs}: opened in place of ${replaced}, which the active ACT cannot load.`);
+  }, [replaced, rebuiltAs]);
   useEffect(() => {
     if (!notice?.startsWith("Rebuilt as ")) return;
     const timer = window.setTimeout(() => setNotice(null), 6000);
@@ -127,8 +135,7 @@ export function App() {
         {sel.modelId !== null && model.status === "pending" && <Empty title="Loading model through ACT…" text="" />}
         {model.status === "error" && (current && (current.source ?? "catalog") !== "catalog" && model.error instanceof ApiError
           && model.error.code === "model_load_failed"
-          ? <RebuildNotice model={current} message={model.error.message}
-              onRebuilt={(m) => { dispatch({ type: "selectModel", modelId: m.model_id }); setNotice(`Rebuilt as ${m.model_id}`); }} />
+          ? <RebuildNotice model={current} message={model.error.message} />
           : <div className="error">Model load failed: {model.error.message}</div>)}
         {model.status === "success" && (
           <>

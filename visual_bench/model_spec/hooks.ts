@@ -1,6 +1,6 @@
 // Queries/mutations for /api/models, /api/models/{id}, /api/models/{id}/rebuild, /api/sources, /api/sources/sample and
 // /api/models/{id}/provenance (+ /nearest).
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { InputProvenanceOut, ModelSummary } from "../generated/wire";
 import { keys } from "../shared/queryClient";
 import * as api from "./api";
@@ -77,11 +77,16 @@ export function netStem(onnx: string): string {
   return onnx.split(",").map(fileStem).join(" + ");
 }
 
+/** Refetch the model list after a load, rebuild or batch. Exact: the descriptions cached under keys.models() do not
+ * change, and refetching a failed one resets it to pending, which unmounts the RebuildNotice waiting on its rebuild. */
+export const refreshModelList = (client: QueryClient) => client.invalidateQueries({ queryKey: keys.models(), exact: true });
+
+// The rebuild opens through the refreshed list (rebuilt_as), not a mutate callback that dies with an unmounted notice.
 export function useRebuildModel() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: api.rebuildModel,
-    onSuccess: () => client.invalidateQueries({ queryKey: keys.models() }),
+    onSuccess: () => refreshModelList(client),
   });
 }
 
@@ -95,7 +100,7 @@ export function useBatchModel() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: api.batchModel,
-    onSuccess: () => client.invalidateQueries({ queryKey: keys.models() }),
+    onSuccess: () => refreshModelList(client),
   });
 }
 
@@ -103,6 +108,6 @@ export function useLoadModel() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: api.loadModel,
-    onSuccess: () => client.invalidateQueries({ queryKey: keys.models() }),
+    onSuccess: () => refreshModelList(client),
   });
 }

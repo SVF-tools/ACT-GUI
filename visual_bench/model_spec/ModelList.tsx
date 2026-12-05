@@ -76,9 +76,13 @@ function ScrollList({ children }: { children: ReactNode }) {
   return <ul ref={ref} className="list scrolllist">{children}</ul>;
 }
 
-// Built models whose net the active ACT engine fails to load, or that came from another ACT commit and are not tried yet.
+// Built models whose net the active ACT engine fails to load (once rebuilt, selecting one opens the rebuild), or that
+// came from another ACT commit and are not tried yet.
 function EngineChip({ m }: { m: ModelSummary }) {
   const built = `built on ${builtWithLabel(m.built_with)}`;
+  if (m.engine_check === "load_failed" && m.rebuilt_as) {
+    return <span className="chip" title={`${built}; the active ACT engine cannot load it, so selecting it opens its rebuild ${m.rebuilt_as}`}>rebuilt</span>;
+  }
   if (m.engine_check === "load_failed") {
     return <span className="chip bad" title={`${built}; the active ACT engine cannot load it. Select it to rebuild.`}>needs rebuild</span>;
   }
