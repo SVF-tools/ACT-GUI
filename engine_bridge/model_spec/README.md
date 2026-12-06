@@ -79,6 +79,7 @@ Keep ACT objects and tensors inside the bridge. Update [test_model_spec.py](test
 Edit [sources.py](sources.py) and its parity tests:
 
 * `vnnlib_instances()` lists existing `instances.csv` entries under ACT data. A multi-network row (VNN-COMP's `[(role, path), ...]` ONNX column) is listed with its ONNX paths comma-separated in network order, and `build_vnnlib_net()` passes them to ACT as one list.
+* `missing_files()` names the files of an instance that are not in the library (`<benchmark>/<path>`); `build_vnnlib_net()` reports them as `source_not_found`, and the workbench lists them per built model (`missing_sources`).
 * `classifier_sources()` lists available pinned ONNX and dataset sources.
 * `dataset_sample()` returns a neutral `DatasetSample`.
 * `build_vnnlib_net()` uses ACT `create_specs_from_paths` and makes every query of every property one INPUT row (MSB-08). Params `query_rows` (rows), `query_counts` (batches) and `declared_inputs` (rows longer than the VNN-LIB input) describe the row layout.

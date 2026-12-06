@@ -59,6 +59,12 @@ def vnnlib_instances() -> tuple[VnnlibInstance, ...]:
     return tuple(out)
 
 
+def missing_files(inst: VnnlibInstance) -> list[str]:
+    """Files of a VNN-LIB instance that are not in the library, as <benchmark>/<path>."""
+    bench = vnnlib_root() / inst.benchmark
+    return [f"{inst.benchmark}/{p}" for p in (*inst.onnx.split(","), inst.vnnlib) if not (bench / p).is_file()]
+
+
 def _onnx_field(field: str) -> str | None:
     """The ONNX column of instances.csv as the workbench names it: one path, or for a
     multi-network property VNN-COMP's ``[(role, path), ...]`` list as its paths joined by
@@ -160,9 +166,10 @@ def build_vnnlib_net(inst: VnnlibInstance | Sequence[VnnlibInstance], out_path: 
     if any((i.benchmark, i.onnx) != (first.benchmark, first.onnx) for i in insts):
         raise BridgeError("invalid_instance", "every property of a batch must use the same network (benchmark and ONNX file)")
     bench = vnnlib_root() / first.benchmark
-    for i in insts:
-        if not (all((bench / p).is_file() for p in i.onnx.split(",")) and (bench / i.vnnlib).is_file()):
-            raise BridgeError("source_not_found", f"VNN-LIB instance files missing: {i.benchmark}/{i.onnx}, {i.vnnlib}")
+    missing = list(dict.fromkeys(f for i in insts for f in missing_files(i)))
+    if missing:
+        raise BridgeError("source_not_found", "VNN-LIB files missing from the library: " + ", ".join(missing[:3])
+                          + (f" and {len(missing) - 3} more" if len(missing) > 3 else ""))
     dataset = (_dataset_hint(Path(first.onnx.split(",")[0]).stem) or _dataset_hint(Path(first.vnnlib).stem)
                or first.benchmark)
     with _lock, act_imports():

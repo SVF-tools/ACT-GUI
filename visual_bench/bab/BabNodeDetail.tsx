@@ -1,6 +1,6 @@
 // One BaB node as ACT recorded it: outcome and bound, the splits on its path, its children, per-layer bounds.
 import type { BabLayerOut, BabNodeOut, ModelDescriptionOut } from "../generated/wire";
-import { fmt, num } from "../shared/wire";
+import { fmt, maxOf, num } from "../shared/wire";
 import { Pixels, specImageShape } from "../shared/ui/pixels";
 import { useBabNode } from "./hooks";
 import { boxWidths, describeBranch, STATE_LABEL } from "./tree";
@@ -103,7 +103,7 @@ function InputBox({ model, path }: { model: ModelDescriptionOut; path: BabNodeOu
   if (!shape || shape.c * shape.h * shape.w !== spec.lb.length) return null;
   const lb = spec.lb.map(num), ub = spec.ub.map(num);
   const { widths, split } = boxWidths(lb, ub, path.map((n) => n.branch));
-  const root = Math.max(...lb.map((l, k) => ub[k]! - l));
+  const root = maxOf(lb.map((l, k) => ub[k]! - l));
   return (
     <>
       <h4>Input box <small>{split} pixel{split === 1 ? "" : "s"} split on this path</small></h4>

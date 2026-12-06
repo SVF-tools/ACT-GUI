@@ -1,6 +1,6 @@
 // Search progress per committed wave: frontier size, solved and proved nodes, and the lowest node bound.
 import type { MouseEvent } from "react";
-import { fmt } from "../shared/wire";
+import { fmt, maxOf, minOf } from "../shared/wire";
 import { useWidth } from "./useWidth";
 import type { WavePoint } from "./tree";
 
@@ -18,9 +18,9 @@ export function BabTimeline(props: { points: WavePoint[]; marker: number; onWave
 
 function Chart({ points, marker, onWave, W }: { points: WavePoint[]; marker: number; onWave: (wave: number) => void; W: number }) {
   const first = Math.min(0, points[0]!.wave), last = Math.max(1, points.at(-1)!.wave);
-  const top = Math.max(1, ...points.flatMap((p) => [p.frontier, p.solved]));
+  const top = maxOf(points.flatMap((p) => [p.frontier, p.solved]), 1);
   const bounds = points.flatMap((p) => (p.minBound === null ? [] : [p.minBound]));
-  const bmin = bounds.length ? Math.min(...bounds) : 0, bmax = bounds.length ? Math.max(...bounds) : 1;
+  const bmin = bounds.length ? minOf(bounds) : 0, bmax = bounds.length ? maxOf(bounds) : 1;
   const pad = 0.05 * (bmax - bmin || Math.abs(bmax) || 1);
   const lo = bmin - pad, hi = bmax + pad;
   const x = (w: number) => PL + ((w - first) / (last - first)) * (W - PL - PR);
