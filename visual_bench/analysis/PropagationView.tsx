@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { ModelDescriptionOut, PropagationIndexOut, PropagationRecordOut } from "../generated/wire";
 import { Empty } from "../shared/ui/Empty";
 import { Pixels, shapeFromTensor } from "../shared/ui/pixels";
-import { num, fmt } from "../shared/wire";
+import { num, fmt, maxOf, minOf } from "../shared/wire";
 import { useAnalysisOnline, usePropagation, usePropagationRecords } from "./hooks";
 import { useRun } from "../verification/hooks";
 import { usePropagationSelection } from "./PropagationContext";
@@ -77,7 +77,7 @@ export function PropagationView({ sel, model, index, onSelectLayer, onSelectNeur
   const lb = imageBounds?.values.lb?.slice(lane * count, (lane + 1) * count).map(num) ?? [];
   const ub = imageBounds?.values.ub?.slice(lane * count, (lane + 1) * count).map(num) ?? [];
   const range = [...lb, ...ub].filter(Number.isFinite);
-  const lo = range.length ? Math.min(...range) : 0, hi = range.length ? Math.max(...range) : 1;
+  const lo = range.length ? minOf(range) : 0, hi = range.length ? maxOf(range) : 1;
   return <section className={`propagation level-${state.level}`} aria-label="Propagation">
     <header className="prop-heading"><h3>Propagation</h3><span>{index.domain} · {state.pass} pass</span><span className="muted">{live ? "Live" : index.complete ? "Recorded" : "Partial record"}</span></header>
     {!online && <p role="status">Offline. Showing cached records; reconnect to load more data and resume live updates.</p>}

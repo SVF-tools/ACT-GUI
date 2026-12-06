@@ -387,6 +387,7 @@ export type CreatedAt = (string | null)
 export type Description4 = string
 export type EngineCheck = (("same_commit" | "loads" | "load_failed" | "unchecked") | null)
 export type Methods = ("interval" | "bab" | "fuzz")[]
+export type MissingSources = string[]
 export type ModelId2 = string
 export type ElapsedS4 = number
 export type Nodes1 = (number | null)
@@ -1532,6 +1533,7 @@ created_at?: CreatedAt
 description: Description4
 engine_check?: EngineCheck
 methods: Methods
+missing_sources?: MissingSources
 model_id: ModelId2
 native: Native
 params?: Params1

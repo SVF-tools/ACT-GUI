@@ -1,6 +1,6 @@
 // Image view of an INPUT_SPEC box: clean input, bounds, allowed change per pixel, and sampled perturbations inside the box.
 import { useMemo, useState } from "react";
-import { fmt, num } from "../shared/wire";
+import { fmt, maxOf, minOf, num } from "../shared/wire";
 import { PerturbCompare, Pixels, type Shape } from "../shared/ui/pixels";
 import type { ShownSpec } from "./SpecPanel";
 
@@ -43,10 +43,11 @@ export function InputDomain({ spec, shape }: { spec: ShownSpec; shape: Shape }) 
   const [seed, setSeed] = useState(1);
   const perturbed = useMemo(() => sample(lb, ub, pattern, seed), [lb, ub, pattern, seed]);
 
-  const lo = Math.min(0, ...lb), hi = Math.max(1, ...ub);
-  const wmax = Math.max(...width);
+  const lo = minOf(lb, 0), hi = maxOf(ub, 1);
+  const wmax = maxOf(width);
   const eps = wmax / 2;
-  const clipped = width.filter((w) => w < wmax * (1 - 1e-4)).length;
+  const fixed = width.filter((w) => w === 0).length;
+  const clipped = width.filter((w) => w > 0 && w < wmax * (1 - 1e-4)).length;
   return (
     <div className="inputdomain">
       <div className="pixrow">
@@ -55,11 +56,12 @@ export function InputDomain({ spec, shape }: { spec: ShownSpec; shape: Shape }) 
         <Pixels xs={lb} shape={shape} lo={lo} hi={hi} size="big" label="lower bound" />
         <Pixels xs={ub} shape={shape} lo={lo} hi={hi} size="big" label="upper bound" />
         <Pixels xs={width} shape={shape} lo={0} hi={wmax || 1} mode="heat" size="big" label="allowed change (ub − lb)"
-          title="bright = full ±ε range; dark = range cut by the valid pixel range" />
+          title="bright = full ±ε range; darker = range cut by the valid pixel range; black = value fixed by the property" />
       </div>
       <p className="note">
         {shape.c}×{shape.h}×{shape.w} {shape.c === 3 ? "RGB" : "grey"} image{shape.hwc ? " (flat input read as H×W×C)" : ""}, {lb.length} input values ·
         each value may move up to ±{fmt(eps, 4)} ({fmt(eps * 255, 2)}/255)
+        {fixed > 0 ? ` · ${fixed} values are fixed by the property (lower = upper bound)` : ""}
         {clipped > 0 ? ` · ${clipped} values have a narrower range because the box is clipped to [${fmt(lo, 1)}, ${fmt(hi, 1)}]` : ""}
       </p>
       <h4>Perturbation inside the box</h4>

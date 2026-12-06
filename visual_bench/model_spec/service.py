@@ -90,7 +90,8 @@ class ModelService:
                                sha256=m["sha256"], methods=self.methods(m), native=m["native"],
                                source=m.get("source", "catalog"), params=m.get("params", {}),
                                built_with=m.get("built_with"), engine_check=self.engine_check(m, commit),
-                               rebuilt_as=rebuilt.get(m["id"]), created_at=m.get("created_at"))
+                               rebuilt_as=rebuilt.get(m["id"]), missing_sources=self._missing_sources(m),
+                               created_at=m.get("created_at"))
                 for m in [*self.catalog["models"], *self._derived.values()]]
 
     def _rebuilt(self, commit: str | None) -> dict[str, str]:
@@ -109,6 +110,10 @@ class ModelService:
             elif check == "load_failed":
                 failed[m["id"]] = source
         return {model_id: latest[source] for model_id, source in failed.items() if source in latest}
+
+    def _missing_sources(self, entry: dict[str, Any]) -> list[str]:
+        """Source files of a built VNN-LIB model that the library no longer has."""
+        return list(dict.fromkeys(f for inst in self._vnnlib_rows(entry) or () for f in model_sources.missing_files(inst)))
 
     # -- model sources (MSB-04) ----------------------------------------------
     def sources(self) -> S.SourcesOut:

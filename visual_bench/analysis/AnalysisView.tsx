@@ -1,6 +1,6 @@
 // Manual propagation through recorded interval layer states (ANA-01, first version).
 import { useState } from "react";
-import { fmt, num } from "../shared/wire";
+import { fmt, maxOf, minOf, num } from "../shared/wire";
 import { Empty } from "../shared/ui/Empty";
 import type { LayerStateOut, ModelDescriptionOut } from "../generated/wire";
 import { useLayers, usePropagation } from "./hooks";
@@ -65,7 +65,7 @@ function LayerBounds({ layer, before, neuron, onSelectNeuron, model }: {
   const blb = before?.lb.map(num) ?? null, bub = before?.ub.map(num) ?? null;
   const sameSize = blb !== null && blb.length === lb.length;
   const finite = [...lb, ...ub, ...(sameSize ? [...blb!, ...bub!] : [])].filter(Number.isFinite);
-  const lo = Math.min(0, ...finite), hi = Math.max(0, ...finite);
+  const lo = minOf(finite, 0), hi = maxOf(finite, 0);
   const span = hi - lo || 1;
   const x = (v: number) => `${((Math.max(lo, Math.min(hi, v)) - lo) / span) * 100}%`;
   const shown = Math.min(lb.length, 64);

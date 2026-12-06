@@ -27,3 +27,18 @@ export function fmt(x: number, digits = 4): string {
   if (!Number.isFinite(x)) return String(x);
   return Math.abs(x) >= 1e4 || (Math.abs(x) < 1e-3 && x !== 0) ? x.toExponential(2) : x.toFixed(digits);
 }
+
+/** Math.min(init, ...xs) without the spread, skipping NaN. Spreading an input- or layer-sized vector into one call
+ * (a 3×224×224 image has 150,528 values) overflows the browser's call stack. */
+export function minOf(xs: Iterable<number>, init = Infinity): number {
+  let m = init;
+  for (const x of xs) if (x < m) m = x;
+  return m;
+}
+
+/** Math.max(init, ...xs) without the spread, skipping NaN (see minOf). */
+export function maxOf(xs: Iterable<number>, init = -Infinity): number {
+  let m = init;
+  for (const x of xs) if (x > m) m = x;
+  return m;
+}

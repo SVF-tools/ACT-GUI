@@ -1,6 +1,6 @@
 // Box of a vector input, one row per dimension: [lower, upper] on a scale shared by every row, plus point markers
 // (source sentence, counterexample, seed).
-import { fmt } from "../wire";
+import { fmt, maxOf, minOf } from "../wire";
 
 export type BandMarker = { label: string; cls: "anchor" | "ce" | "seed"; values: number[] };
 
@@ -9,7 +9,7 @@ export const BAND_MAX_DIMS = 512;
 export function bandRange(lb: number[], ub: number[], markers: BandMarker[] = []): [number, number] {
   const xs = [...lb, ...ub, ...markers.flatMap((m) => m.values)].filter(Number.isFinite);
   if (xs.length === 0) return [0, 1];
-  const lo = Math.min(...xs), hi = Math.max(...xs);
+  const lo = minOf(xs), hi = maxOf(xs);
   return hi > lo ? [lo, hi] : [lo - 1, hi + 1];
 }
 

@@ -77,6 +77,28 @@ def test_model_from_another_engine_is_flagged_when_it_fails_to_load_and_rebuilds
     assert (rebuilt.status_code, rebuilt.json()["model_id"], rebuilt.json()["engine_check"]) == (200, m["model_id"], "loads")
     assert link(again) == ("load_failed", m["model_id"])
 
+def test_model_whose_vnnlib_file_left_the_library_lists_it_and_is_not_rebuilt(client: TestClient, tmp_path: Path):
+    sources_or_skip(client)
+    # Synthetic stand-in for a net another ACT built from a property that a later benchmark release dropped.
+    models = tmp_path / "models"
+    models.mkdir(parents=True, exist_ok=True)
+    old_id = "vnnlib-000000000000"
+    (models / f"{old_id}.json").write_text('{"layers": [{"id": 0, "kind": "NOT_AN_ACT_LAYER"}]}')
+    meta = {"id": old_id, "description": "dropped property", "act_path": f"workbench-models/{old_id}.json",
+            "sha256": file_sha256(models / f"{old_id}.json"), "methods": ["interval"], "native": {}, "source": "vnnlib",
+            "params": {"benchmark": "cora_2024", "onnx": "onnx/mnist-point.onnx", "vnnlib": "vnnlib/dropped.vnnlib",
+                       "queries": 1},
+            "built_with": {"commit": "0" * 40, "kind": "branch", "remote": "elsewhere", "branch": "old"}}
+    (models / f"{old_id}.meta.json").write_text(json.dumps(meta))
+    app = TestClient(create_app(tmp_path / "records"))
+
+    summary = next(x for x in app.get("/api/models").json() if x["model_id"] == old_id)
+    assert summary["missing_sources"] == ["cora_2024/vnnlib/dropped.vnnlib"]  # its network is still in the library
+    assert app.get(f"/api/models/{old_id}").json()["error"]["code"] == "model_load_failed"
+    rebuilt = app.post(f"/api/models/{old_id}/rebuild")
+    assert (rebuilt.status_code, rebuilt.json()["error"]["code"]) == (404, "source_not_found")
+    assert sorted(p.name for p in models.iterdir()) == [f"{old_id}.json", f"{old_id}.meta.json"]
+
 def test_batch_grows_and_shrinks_a_source_as_one_tensor_batch(client: TestClient):
     sources_or_skip(client)
     single = client.post("/api/models", json={"source": {"kind": "torch", "source_id": "mnist_conv_small", "index": 3,
