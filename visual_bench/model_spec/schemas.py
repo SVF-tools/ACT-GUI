@@ -42,6 +42,9 @@ class ModelSummary(Wire):
     # For a built model the active engine failed to load: the newest model built from the same source settings that the
     # active engine built or loads (made by Rebuild, the loader or a batch). The workbench opens it in its place.
     rebuilt_as: str | None = None
+    # VNN-LIB files a built model was made from that the library no longer has (<benchmark>/<path>, e.g. after a
+    # benchmark release replaced its properties). Rebuild and batching need them.
+    missing_sources: list[str] = []
     created_at: str | None = None  # when a built model was first loaded (ISO 8601); None for catalog models
 
 class VnnlibInstanceOut(Wire):

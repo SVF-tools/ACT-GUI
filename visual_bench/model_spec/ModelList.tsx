@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { fmt, indexRanges } from "../shared/wire";
 import type { ModelSummary } from "../generated/wire";
 import type { UseQueryResult } from "@tanstack/react-query";
-import { builtWithLabel } from "./RebuildNotice";
+import { builtWithLabel, missingSourcesLabel } from "./RebuildNotice";
 import { batchRows, fileStem, rowCount } from "./hooks";
 
 export function ModelList({ models, selected, onSelect }: {
@@ -76,12 +76,15 @@ function ScrollList({ children }: { children: ReactNode }) {
   return <ul ref={ref} className="list scrolllist">{children}</ul>;
 }
 
-// Built models whose net the active ACT engine fails to load (once rebuilt, selecting one opens the rebuild), or that
-// came from another ACT commit and are not tried yet.
+// Built models whose net the active ACT engine fails to load (once rebuilt, selecting one opens the rebuild; without
+// their VNN-LIB files they cannot be rebuilt), or that came from another ACT commit and are not tried yet.
 function EngineChip({ m }: { m: ModelSummary }) {
   const built = `built on ${builtWithLabel(m.built_with)}`;
   if (m.engine_check === "load_failed" && m.rebuilt_as) {
     return <span className="chip" title={`${built}; the active ACT engine cannot load it, so selecting it opens its rebuild ${m.rebuilt_as}`}>rebuilt</span>;
+  }
+  if (m.engine_check === "load_failed" && m.missing_sources?.length) {
+    return <span className="chip bad" title={`${built}; the active ACT engine cannot load it, and its source ${missingSourcesLabel(m.missing_sources)} ${m.missing_sources.length === 1 ? "is" : "are"} no longer in the VNN-LIB library, so it cannot be rebuilt`}>cannot rebuild</span>;
   }
   if (m.engine_check === "load_failed") {
     return <span className="chip bad" title={`${built}; the active ACT engine cannot load it. Select it to rebuild.`}>needs rebuild</span>;

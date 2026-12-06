@@ -17,7 +17,7 @@ Task dependencies are prerequisites for acceptance, not code-import directions. 
 
 ## Review fixes, 2026-12-02
 
-The 2026-12-02 GUI review and SVF-tools/ACT-GUI#5 added WS-06, MSV-10, VER-21, VER-22, VER-23, BAB-05 and ES-08: one Verification mode with `verify_once` and BaB, run-time tensor batches, run history across all methods, UNKNOWN guidance, and ACT compatibility wording with an upstream comparison. The catalog baseline moved to SVF-tools/ACT main `6831c11` with regenerated image nets (issue #5); ACT-12 holds the two ACT fixes these runs need. The #5 follow-up (2026-12-05) added MSV-11: Rebuild opens its result, and a built model the active engine cannot load opens as its same-source rebuild.
+The 2026-12-02 GUI review and SVF-tools/ACT-GUI#5 added WS-06, MSV-10, VER-21, VER-22, VER-23, BAB-05 and ES-08: one Verification mode with `verify_once` and BaB, run-time tensor batches, run history across all methods, UNKNOWN guidance, and ACT compatibility wording with an upstream comparison. The catalog baseline moved to SVF-tools/ACT main `6831c11` with regenerated image nets (issue #5); ACT-12 holds the two ACT fixes these runs need. The #5 follow-up (2026-12-05) added MSV-11: Rebuild opens its result, and a built model the active engine cannot load opens as its same-source rebuild. The second follow-up (2026-12-07) added MSV-12: a built model whose VNN-LIB files left the library says why it cannot be rebuilt.
 
 ## Bootstrap
 
@@ -34,7 +34,7 @@ BASE-02 does not wait for ACT; only BASE-03 needs the pinned engine. Development
 | Module | Owner | Task IDs | Detailed plan |
 | --- | --- | --- | --- |
 | visual_bench/workspace | C | WS-01, WS-02, WS-03, WS-04, WS-05, WS-06 | [README](../visual_bench/workspace/README.md) |
-| visual_bench/model_spec | C | MSV-01, MSV-02, MSV-03, MSV-04, MSV-05, MSV-06, MSV-07, MSV-08 (input provenance views), MSV-09 (VNN-LIB query rows), MSV-10 (run-time tensor batch), MSV-11 (open the rebuild of an unloadable model) | [README](../visual_bench/model_spec/README.md) |
+| visual_bench/model_spec | C | MSV-01, MSV-02, MSV-03, MSV-04, MSV-05, MSV-06, MSV-07, MSV-08 (input provenance views), MSV-09 (VNN-LIB query rows), MSV-10 (run-time tensor batch), MSV-11 (open the rebuild of an unloadable model), MSV-12 (models whose VNN-LIB files left the library) | [README](../visual_bench/model_spec/README.md) |
 | visual_bench/verification | B | VER-01, VER-02, VER-03, VER-04, VER-07 (stop, verdict banner), VER-11 (counterexample save/export), VER-12 (run diagnostics, reproduction snapshot), VER-16 (fuzz worker control channel), VER-17 (BaB tree recording), VER-19 (counterexample against input provenance), VER-21 (run-time tensor batch), VER-22 (one Verification mode, history and UNKNOWN guidance) | [README](../visual_bench/verification/README.md) |
 | visual_bench/fuzzing | B (service), C (views) | VER-06, VER-07 (saved counterexamples), VER-15 (option schema and live controls), VER-21 (tensor batch) | [README](../visual_bench/fuzzing/README.md) |
 | visual_bench/engine | B | VER-05, VER-08 (ACT branch switching), VER-09 (capability gating), VER-10 (user-entered repositories), VER-23 (compatibility wording and upstream comparison) | [README](../visual_bench/engine/README.md) |
