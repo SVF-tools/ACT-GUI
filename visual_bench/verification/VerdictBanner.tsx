@@ -1,6 +1,6 @@
 // ACT verdict of the selected verify_once or BaB run, shown at the top of the Verification mode.
 // The verdict is ACT's (RunResultOut.verdict / act_status); this view only labels it.
-import { fmt, indexRanges, num } from "../shared/wire";
+import { fmt, indexRanges, maxOf, minOf, num } from "../shared/wire";
 import { DOMAIN_LABEL, METHOD_LABEL, runDomainLabel } from "./labels";
 import type { InputSpecOut, ModelDescriptionOut, RowVerdictOut, RunOut, RunRequest, RunResultOut } from "../generated/wire";
 import { modelRows, rowCount, useBatchRows, useModels, useNearest, useRowProvenance } from "../model_spec/hooks";
@@ -153,8 +153,8 @@ function Counterexample({ ce, all, onPick, run, model }: {
   const shape = s && s.c * s.h * s.w === xs.length ? s : null;
   const bounds = p && spec && !shape ? rowBounds(spec, row ?? 0, xs.length) : null;
   const anchor = p?.anchor && p.anchor.length === xs.length ? p.anchor : null;
-  const top = p && ce.output ? ce.output.indexOf(Math.max(...ce.output)) : null;
-  const lo = Math.min(...xs), hi = Math.max(...xs);
+  const top = p && ce.output ? ce.output.indexOf(maxOf(ce.output)) : null;
+  const lo = minOf(xs), hi = maxOf(xs);
   const unit = lo >= 0 && hi <= 1;
   const name = (r: number) => `${batch?.noun === "image" ? "test image " : ""}${batch?.labels[r] ?? `row ${r + 1}`}`;
   return (

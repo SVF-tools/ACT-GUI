@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fmt, indexRanges, num } from "./wire";
+import { fmt, indexRanges, maxOf, minOf, num } from "./wire";
 
 describe("wire numbers", () => {
   it("decodes finite numbers and all explicit non-finite markers", () => {
@@ -26,6 +26,22 @@ describe("wire numbers", () => {
     expect(fmt(Infinity)).toBe("Infinity");
     expect(fmt(-Infinity)).toBe("-Infinity");
     expect(fmt(NaN)).toBe("NaN");
+  });
+});
+
+describe("minOf / maxOf", () => {
+  it("take vectors far larger than a call's argument limit", () => {
+    const xs = Array.from({ length: 2_000_000 }, (_, i) => (i % 1000) - 500);
+    expect(minOf(xs)).toBe(-500);
+    expect(maxOf(xs)).toBe(499);
+  });
+
+  it("start from the initial value and skip NaN", () => {
+    expect(minOf([0.2, 0.5], 0)).toBe(0);
+    expect(maxOf([0.2, 0.5], 1)).toBe(1);
+    expect(maxOf([NaN, -2, -1])).toBe(-1);
+    expect(minOf([])).toBe(Infinity);
+    expect(maxOf([])).toBe(-Infinity);
   });
 });
 

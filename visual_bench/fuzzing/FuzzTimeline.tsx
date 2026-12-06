@@ -1,11 +1,12 @@
 import type { FuzzPointOut } from "../generated/wire";
+import { maxOf } from "../shared/wire";
 
 const W = 400, H = 150, PL = 34, PR = 34, PT = 8, PB = 22;
 
 export function FuzzTimeline({ points, firstCe, marker }: { points: FuzzPointOut[]; firstCe: number | null; marker: number | null }) {
   if (points.length === 0) return <div className="note">Waiting for the first progress report…</div>;
-  const maxIt = Math.max(1, ...points.map((p) => p.iteration));
-  const maxCe = Math.max(1, ...points.map((p) => p.counterexamples));
+  const maxIt = maxOf(points.map((p) => p.iteration), 1);
+  const maxCe = maxOf(points.map((p) => p.counterexamples), 1);
   const x = (it: number) => PL + (it / maxIt) * (W - PL - PR);
   const yc = (c: number) => PT + (1 - c) * (H - PT - PB);
   const yv = (v: number) => PT + (1 - v / maxCe) * (H - PT - PB);
