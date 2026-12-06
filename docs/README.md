@@ -11,7 +11,7 @@ Start with the row matching your intended behavior. Follow its module guide for 
 | I want to change... | Start here | Cross the boundary only when... |
 | --- | --- | --- |
 | Layout, selection, mode switching, or the guided tour | [workspace](../visual_bench/workspace/README.md#change-guide) | A selected object needs new server data, rather than just a new presentation. |
-| Model loading, input images, or specifications | [visual_bench/model_spec](../visual_bench/model_spec/README.md#change-guide) | ACT source loading or model descriptions change: [engine_bridge/model_spec](../engine_bridge/model_spec/README.md#change-guide). |
+| Model loading, model search and filters, input images, or specifications | [visual_bench/model_spec](../visual_bench/model_spec/README.md#change-guide) | ACT source loading or model descriptions change: [engine_bridge/model_spec](../engine_bridge/model_spec/README.md#change-guide). |
 | Run start/stop, run settings, time budgets, history, or lifecycle events | [verification](../visual_bench/verification/README.md#change-guide) | ACT invocation changes: [execution](../engine_bridge/execution/README.md#change-guide). |
 | Captured ACT errors/warnings or the reproduction snapshot | [verification diagnostics](../visual_bench/verification/README.md#diagnostics-and-reproduction-snapshot) | Storage guarantees change: [records](../visual_bench/records/README.md#change-guide). |
 | Fuzz settings, live mutations, or saved counterexamples | [fuzzing](../visual_bench/fuzzing/README.md#change-guide) | New ACT data/options are needed, or the shared run lifecycle changes. |
