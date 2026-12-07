@@ -5,6 +5,7 @@ import { AssistantView } from "./assistant/AssistantView";
 import { ModelGraph } from "./model_spec/ModelGraph";
 import { LoadPanel } from "./model_spec/LoadPanel";
 import { ModelList } from "./model_spec/ModelList";
+import { NO_QUERY } from "./model_spec/modelFilter";
 import { SpecPanel } from "./model_spec/SpecPanel";
 import { RebuildNotice } from "./model_spec/RebuildNotice";
 import { ApiError } from "./shared/http";
@@ -36,6 +37,7 @@ import { useBabTree } from "./bab/hooks";
 
 const TABS = ["Neuron", "Engine", "Records", "Assistant"] as const;
 type Tab = (typeof TABS)[number];
+const SIDE_TABS = ["Build", "Library"] as const;
 export function App() {
   const [sel, dispatch] = useReducer(selectionReducer, initialSelection);
   const [mode, setMode] = useState<ModeId>(defaultMode);
@@ -48,6 +50,8 @@ export function App() {
   const startingModel = useRef<string | null>(null);
   selectedModel.current = sel.modelId;
   const [tab, setTab] = useState<Tab>("Engine");
+  const [side, setSide] = useState<(typeof SIDE_TABS)[number]>("Build");
+  const [modelQuery, setModelQuery] = useState(NO_QUERY);
   const [touring, setTouring] = useState(tourPending);
   const models = useModels();
   const current = models.status === "success" ? models.data.find((m) => m.model_id === sel.modelId) ?? null : null;
@@ -103,8 +107,9 @@ export function App() {
     dispatch({ type: "selectRun", runId: run.run_id, modelId: run.model_id });
   };
 
+  const selectModel = (id: string) => dispatch({ type: "selectModel", modelId: id });
+
   return (
-    <PropagationProvider key={`${sel.modelId}-${sel.runId}`}>
     <div className={`shell${inspecting ? " propagation-open" : ""}`}>
       <header className="topbar">
         <div className="brand">
@@ -114,20 +119,28 @@ export function App() {
         <ContextBar sel={sel} />
         <EngineBadge />
         <GurobiBadge onOpen={() => setTab("Engine")} />
-        <button type="button" className="themetoggle" data-tour="guide" onClick={() => setTouring(true)}
-          title="Show the guided tour">? Guide</button>
+        <button type="button" className="themetoggle" data-tour="guide" title="Show the guided tour"
+          onClick={() => { setSide("Build"); setTouring(true); }}>? Guide</button>
         <ThemeToggle />
       </header>
       {touring && <Tour modelReady={model.status === "success"} onClose={() => { markTourDone(); setTouring(false); }} />}
       <aside className="sidebar">
-        <div data-tour="load">
-          <LoadPanel current={current}
-            onLoaded={(m) => { dispatch({ type: "selectModel", modelId: m.model_id }); }} />
-        </div>
-        <div data-tour="models">
-          <ModelList models={models} selected={sel.modelId} onSelect={(id) => dispatch({ type: "selectModel", modelId: id })} />
+        <nav className="tabs" role="tablist" aria-label="models" data-tour="models">
+          {SIDE_TABS.map((t) => (
+            <button key={t} role="tab" aria-selected={side === t} className={side === t ? "tab active" : "tab"}
+              onClick={() => setSide(t)}>{t}</button>
+          ))}
+        </nav>
+        <div className="panelbody" role="tabpanel">
+          {side === "Build"
+            ? <div data-tour="load"><LoadPanel current={current} onLoaded={(m) => selectModel(m.model_id)} /></div>
+            : <ModelList models={models} runs={runs.data?.runs ?? []} current={sel.modelId}
+                onSelect={selectModel} query={modelQuery} onQuery={setModelQuery} />}
         </div>
       </aside>
+      {/* Keyed so the propagation view resets per model and run; the header, tour and sidebar stay outside it, so
+          selecting a model keeps the sidebar's scroll position and the tour's step. */}
+      <PropagationProvider key={`${sel.modelId}-${sel.runId}`}>
       <main className="center">
         {notice && <div className="banner" role="status">{notice}
           <button className="secondary small" onClick={() => setNotice(null)}>Dismiss</button></div>}
@@ -229,8 +242,8 @@ export function App() {
         )}
         <PresenceBar />
       </section>
+      </PropagationProvider>
     </div>
-    </PropagationProvider>
   );
 }
 

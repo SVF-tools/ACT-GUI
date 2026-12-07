@@ -20,13 +20,13 @@ export const TOUR_STEPS: readonly TourStep[] = [
   {
     target: "load",
     title: "1 · Build and load a model",
-    body: "Load a VNN-LIB instance, or choose Image classifier to build an ONNX classifier with a test image and eps. Each choice becomes its own model snapshot. The tour continues on the loaded model.",
+    body: "Pick a Type (VNN-LIB or Image classifier), then the Model and its Parameters. Each choice becomes its own model snapshot. The tour continues on the loaded model.",
     waitFor: "model",
   },
   {
     target: "models",
     title: "2 · Your models",
-    body: "The model you just loaded is now active. Examples lists ACT example networks; Loaded lists your model snapshots, newest first. Select one later to switch.",
+    body: "The model you just loaded is now active. Library lists your model snapshots, newest first, then ACT's example networks, each with its latest verdicts. Select one later to switch.",
   },
   {
     target: "network",

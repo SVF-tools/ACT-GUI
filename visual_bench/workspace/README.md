@@ -50,7 +50,7 @@ The context bar and theme are independent presentation helpers in layout.tsx and
 ```mermaid
 flowchart TB
   Entry["First visit / Guide button"] --> App["app.tsx"]
-  App --> Tour["tour.tsx"]
+  App -->|"Guide opens the Build sidebar tab"| Tour["tour.tsx"]
   Steps["tourSteps.ts"] -->|"Copy, targets and placement"| Tour
   Regions["data-tour regions"] -->|"Measured target bounds"| Tour
   Tour -->|"Skip / Finish / Escape"| Close["Persist completion and close"]
@@ -62,7 +62,7 @@ flowchart TB
 | Selection | `selectionReducer` in [selection.ts](selection.ts). Returns a new context and revision; model changes clear run, layer, and neuron. |
 | Modes | `modes`, `modeForMethod`, and `modeForId` in [modes.ts](modes.ts). Maps `fuzz`, `interval`, and `bab` to visible center views. |
 | Layout and theme | `ContextBar` in [layout.tsx](layout.tsx) and theme state in [theme.tsx](theme.tsx). Renders shared context; it does not fetch. |
-| Tour | `Tour` in [tour.tsx](tour.tsx) plus `TOUR_STEPS` in [tourSteps.ts](tourSteps.ts). Reads `data-tour` regions and ends on Finish, Skip, or Escape. A `waitFor: "model"` step (Build and load) lets only its region take clicks, keeps Next disabled until `app.tsx` reports a loaded model, then advances by itself so later steps spotlight the live center panels. |
+| Tour | `Tour` in [tour.tsx](tour.tsx) plus `TOUR_STEPS` in [tourSteps.ts](tourSteps.ts). Reads `data-tour` regions and ends on Finish, Skip, or Escape. Guide first opens the sidebar's `Build` tab; step 2 (`models`) spotlights the sidebar tabs. A `waitFor: "model"` step (Build and load) lets only its region take clicks, keeps Next disabled until `app.tsx` reports a loaded model, then advances by itself so later steps spotlight the live center panels. |
 | Presence | `PresenceService.beat` in [service.py](service.py): in-memory map of browser id to last heartbeat, pruned to a 90 s window, with the browser's country from Cloudflare's `CF-IPCountry` header (`XX`, Tor `T1`, or a direct local request count as unknown); no IPs. The response carries only per-country totals. One id per browser (localStorage), so tabs are deduplicated. A heartbeat from a browser that is not counted online starts a visit: `PresenceService.history` keeps per-country visit totals and the first visit time in `presence.json` next to the records root (`/data/presence.json` in the image), with no ids or IPs, so they survive a restart; a restart counts browsers that are still open again. Correct only while the service runs as one process. |
 | Neighbor handoff | Module views receive selection and callbacks from `app.tsx`; their data path continues through the [parent flow diagram](../README.md#flow-diagram). |
 
