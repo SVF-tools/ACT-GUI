@@ -21,7 +21,7 @@ npm install
 
 `dev.sh` starts the FastAPI service on 127.0.0.1:18765 and the Vite dev server on 127.0.0.1:5173, which proxies `/api` to the service; `ACT_GUI_SERVICE_PORT` and `ACT_GUI_WEB_PORT` change the ports. Both bind to loopback only. If the workbench runs on a remote machine, forward the port: `ssh -L 5173:127.0.0.1:5173 <host>` and open the same URL locally. Runs execute on CPU by default; records go to `var/records/` and loaded models to `var/models/`.
 
-In the browser, build a model in the sidebar's **Build** tab or pick one from **Examples** or **Library**, choose Fuzzing or Verification, select `verify_once` or BaB inside Verification, and start a run below the network. The right column holds the Engine, Records and Assistant tabs (plus Neuron once a run is selected outside Fuzzing) and run history. Use **Guide** to revisit the introductory tour.
+In the browser, build a model in the sidebar's **Build** tab or pick one (yours or an ACT example) from **Library**, choose Fuzzing or Verification, select `verify_once` or BaB inside Verification, and start a run below the network. The right column holds the Engine, Records and Assistant tabs (plus Neuron once a run is selected outside Fuzzing) and run history. Use **Guide** to revisit the introductory tour.
 
 ## Docker
 
