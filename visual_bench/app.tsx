@@ -110,7 +110,6 @@ export function App() {
   const selectModel = (id: string) => dispatch({ type: "selectModel", modelId: id });
 
   return (
-    <PropagationProvider key={`${sel.modelId}-${sel.runId}`}>
     <div className={`shell${inspecting ? " propagation-open" : ""}`}>
       <header className="topbar">
         <div className="brand">
@@ -139,6 +138,9 @@ export function App() {
                 onSelect={selectModel} query={modelQuery} onQuery={setModelQuery} />}
         </div>
       </aside>
+      {/* Keyed so the propagation view resets per model and run; the header, tour and sidebar stay outside it, so
+          selecting a model keeps the sidebar's scroll position and the tour's step. */}
+      <PropagationProvider key={`${sel.modelId}-${sel.runId}`}>
       <main className="center">
         {notice && <div className="banner" role="status">{notice}
           <button className="secondary small" onClick={() => setNotice(null)}>Dismiss</button></div>}
@@ -240,8 +242,8 @@ export function App() {
         )}
         <PresenceBar />
       </section>
+      </PropagationProvider>
     </div>
-    </PropagationProvider>
   );
 }
 
