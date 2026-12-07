@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ModelSummary, RunOut } from "../generated/wire";
 import {
-  activeCount, available, latestResults, matchesFilter, NO_FILTER, selected, toggle, valueLabel, within, type ModelFilter,
+  activeCount, available, latestResults, matchesFilter, NO_FILTER, selected, toggle, valueLabel, type ModelFilter,
 } from "./modelFilter";
 
 const model = (model_id: string, source: ModelSummary["source"], native: Record<string, string> = {}): ModelSummary => ({
@@ -61,10 +61,12 @@ describe("matchesFilter", () => {
     expect(ids({})).toEqual(["cat", "vnn", "img", "idle"]);
   });
 
-  it("matches any selected type, and treats a model without a source as a catalog net", () => {
-    expect(ids({ type: ["catalog"] })).toEqual(["cat"]);
+  it("matches any selected type, and treats a model without a source as an example", () => {
+    expect(ids({ type: ["vnnlib"] })).toEqual(["vnn", "idle"]);
     expect(ids({ type: ["vnnlib", "torch"] })).toEqual(["vnn", "img", "idle"]);
+    expect(ids({ type: ["catalog"] })).toEqual(["cat"]);
     expect(matchesFilter(model("old", undefined), [], { ...NO_FILTER, type: ["catalog"] })).toBe(true);
+    expect(valueLabel("type", "catalog")).toBe("Example");
   });
 
   it("matches current verdicts only; Not run matches a model without results", () => {
@@ -78,7 +80,9 @@ describe("matchesFilter", () => {
   it("narrows verdicts to the selected run types and combines filters", () => {
     expect(ids({ runType: ["bab"] })).toEqual(["cat", "img"]);
     expect(ids({ runType: ["bab"], verdict: ["certified"] })).toEqual(["cat"]);
-    expect(ids({ runType: ["bab"], verdict: ["none"], type: ["vnnlib"] })).toEqual(["vnn", "idle"]);
+    expect(ids({ runType: ["bab"], verdict: ["none"] })).toEqual(["vnn", "idle"]);
+    expect(ids({ runType: ["bab"], verdict: ["none"], type: ["torch"] })).toEqual([]);
+    expect(ids({ verdict: ["falsified", "running"], type: ["torch"] })).toEqual(["img"]);
   });
 });
 
@@ -87,22 +91,20 @@ describe("toggle", () => {
     const one = toggle(NO_FILTER, "verdict", "certified");
     expect(one.verdict).toEqual(["certified"]);
     expect(toggle(one, "verdict", "certified")).toEqual(NO_FILTER);
-    const f = toggle(toggle(toggle(NO_FILTER, "runType", "bab"), "type", "torch"), "type", "vnnlib");
-    expect(selected(f)).toEqual([["type", "vnnlib"], ["type", "torch"], ["runType", "bab"]]);
+    const f = toggle(toggle(toggle(NO_FILTER, "runType", "bab"), "verdict", "unknown"), "verdict", "certified");
+    expect(selected(f)).toEqual([["verdict", "certified"], ["verdict", "unknown"], ["runType", "bab"]]);
     expect(activeCount(f)).toBe(3);
+    expect(selected(toggle(f, "type", "torch"))[0]).toEqual(["type", "torch"]);
     expect(activeCount(NO_FILTER)).toBe(0);
   });
 });
 
 describe("available", () => {
-  it("offers only the values present in the listed models, and applies only those selections", () => {
-    const built = available(MODELS.slice(1), RUNS);
-    expect(built).toEqual({
+  it("offers only the values present in the listed models", () => {
+    expect(available(MODELS.slice(1), RUNS)).toEqual({
       type: ["vnnlib", "torch"], verdict: ["falsified", "failed", "running", "none"], runType: ["interval", "bab", "fuzz"],
     });
     expect(available(MODELS.slice(0, 1), RUNS).type).toEqual(["catalog"]);
-    const f = toggle(toggle(NO_FILTER, "type", "catalog"), "verdict", "falsified");
-    expect(within(f, built)).toEqual({ ...NO_FILTER, verdict: ["falsified"] });
   });
 });
 
@@ -110,6 +112,6 @@ describe("valueLabel", () => {
   it("uses the option's label and falls back to the value", () => {
     expect(valueLabel("runType", "interval")).toBe("Verification");
     expect(valueLabel("verdict", "failed")).toBe("Failed (no verdict)");
-    expect(valueLabel("type", "other")).toBe("other");
+    expect(valueLabel("verdict", "other")).toBe("other");
   });
 });

@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { fmt, indexRanges } from "../shared/wire";
 import type { ModelSummary, RunOut } from "../generated/wire";
 import {
-  activeCount, available, FILTER_TITLES, latestResults, matchesFilter, NO_FILTER, RUN_TYPE_OPTIONS, selected, toggle,
-  TYPE_OPTIONS, valueLabel, VERDICT_OPTIONS, within, type FilterKey, type ModelFilter, type ModelQuery, type Result,
+  activeCount, available, FILTER_OPTIONS, FILTER_TITLES, latestResults, matchesFilter, NO_FILTER, selected, sourceOf, toggle,
+  valueLabel, type FilterKey, type ModelFilter, type ModelQuery, type Result,
 } from "./modelFilter";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { builtWithLabel, missingSourcesLabel } from "./RebuildNotice";
@@ -17,19 +17,22 @@ const VERDICT: Record<Result["verdict"], string> = {
 const matchesText = (m: ModelSummary, needle: string) => !needle
   || [m.model_id, m.title, m.description, JSON.stringify(m.params)].join(" ").toLowerCase().includes(needle);
 
-// Examples (catalog networks) or Library (built models, newest first), searchable and filterable.
-export function ModelList({ models, library, runs, current, onSelect, query, onQuery }: {
-  models: UseQueryResult<ModelSummary[]>; library: boolean; runs: readonly RunOut[]; current: string | null;
+const isExample = (m: ModelSummary) => sourceOf(m) === "catalog";
+
+// Library: built models (newest first), then ACT's example networks; searchable and filterable.
+export function ModelList({ models, runs, current, onSelect, query, onQuery }: {
+  models: UseQueryResult<ModelSummary[]>; runs: readonly RunOut[]; current: string | null;
   onSelect: (id: string) => void; query: ModelQuery; onQuery: (q: ModelQuery) => void;
 }) {
   if (models.status === "pending") return <p className="note catalogpad">Loading models…</p>;
   if (models.status === "error") return <div className="catalogpad"><div className="error">{models.error.message}</div></div>;
-  const all = models.data.filter((m) => ((m.source ?? "catalog") !== "catalog") === library);
-  if (library) all.sort((a, b) => (b.created_at ?? "").localeCompare(a.created_at ?? ""));
-  if (all.length === 0) return <p className="note catalogpad">{library ? "No models yet. Use Build." : "No example networks."}</p>;
-  // Tags come from the models in scope; selections out of scope are kept but not applied.
+  const built = models.data.filter((m) => !isExample(m))
+    .sort((a, b) => (b.created_at ?? "").localeCompare(a.created_at ?? ""));
+  const all = [...built, ...models.data.filter(isExample)];
+  if (all.length === 0) return <p className="note catalogpad">No models yet. Use Build.</p>;
+  // Filter options come from the listed models.
   const scope = available(all, runs);
-  const facets = within(query.facets, scope);
+  const facets = query.facets;
   const needle = query.text.trim().toLowerCase();
   const shown = all.filter((m) => matchesFilter(m, runs, facets) && matchesText(m, needle));
   return (
@@ -61,7 +64,7 @@ function ModelItem({ m, results, active, onSelect }: {
       {m.title && <span className="sub mono">{m.model_id}</span>}
       <span className="sub clamp" title={m.description}>{m.description}</span>
       <span className="chips">
-        {m.source && m.source !== "catalog" && <span className="chip">{m.source === "torch" ? "image" : "vnn-lib"}</span>}
+        <span className="chip">{isExample(m) ? "example" : m.source === "torch" ? "image" : "vnn-lib"}</span>
         {m.source === "torch" && <TorchChips p={m.params ?? {}} />}
         {m.source === "vnnlib" && typeof m.params?.batch === "number" && (
           <span className="chip" title={`properties ${String(m.params.vnnlibs).split(",").map(fileStem).join(", ")}`}>
@@ -129,17 +132,17 @@ function FilterPopover({ value, scope, onToggle, onClear }: {
     return () => { document.removeEventListener("mousedown", down); document.removeEventListener("keydown", key); };
   }, [open]);
   const n = activeCount(value);
-  const group = (key: FilterKey, all: [string, string][]) => {
-    const options = all.filter(([v]) => (scope[key] as string[]).includes(v));
+  const group = (key: FilterKey) => {
+    const options = (FILTER_OPTIONS[key] as [string, string][]).filter(([v]) => (scope[key] as string[]).includes(v));
     return options.length > 1 && (
-    <div className="fgroup" role="group" aria-label={FILTER_TITLES[key]}>
+    <div key={key} className="fgroup" role="group" aria-label={FILTER_TITLES[key]}>
       <span className="ftitle">{FILTER_TITLES[key]}</span>
       <div className="chips">
         {options.map(([v, label]) => {
           const on = (value[key] as string[]).includes(v);
           return (
             <button key={v} type="button" className={on ? "chip on" : "chip"} aria-pressed={on}
-              onClick={() => onToggle(key, v)}>{on && <span aria-hidden="true">✓ </span>}{label}</button>
+              onClick={() => onToggle(key, v)}>{label}</button>
           );
         })}
       </div>
@@ -156,9 +159,7 @@ function FilterPopover({ value, scope, onToggle, onClear }: {
       </button>
       {open && (
         <div className="filterpop" role="dialog" aria-label="Filter models">
-          {group("type", TYPE_OPTIONS)}
-          {group("verdict", VERDICT_OPTIONS)}
-          {group("runType", RUN_TYPE_OPTIONS)}
+          {(Object.keys(FILTER_OPTIONS) as FilterKey[]).map(group)}
           <div className="popfoot">
             <button type="button" className="secondary" disabled={n === 0} onClick={onClear}>Clear all</button>
             <button type="button" className="primary" onClick={() => setOpen(false)}>Done</button>

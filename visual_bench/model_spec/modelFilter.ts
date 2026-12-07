@@ -1,26 +1,30 @@
 // Model filter by type, verdict and run type. An empty set does not filter
 import type { ModelSummary, RunOut } from "../generated/wire";
 
-export type ModelType = "vnnlib" | "torch" | "catalog";
+// Model source: built from VNN-LIB, built from an image classifier (torch), or an ACT example net (catalog).
+export type ModelType = NonNullable<ModelSummary["source"]>;
+export const sourceOf = (m: ModelSummary): ModelType => m.source ?? "catalog";
 export type RunType = "interval" | "bab" | "fuzz";
 export type Verdict = "certified" | "falsified" | "unknown" | "timeout" | "failed" | "running" | "none";
 export type ModelFilter = { type: ModelType[]; verdict: Verdict[]; runType: RunType[] };
 export type FilterKey = keyof ModelFilter;
 export const NO_FILTER: ModelFilter = { type: [], verdict: [], runType: [] };
 
-export const TYPE_OPTIONS: [ModelType, string][] = [["vnnlib", "VNN-LIB"], ["torch", "Image classifier"], ["catalog", "Catalog"]];
-export const VERDICT_OPTIONS: [Verdict, string][] = [
+const TYPE_OPTIONS: [ModelType, string][] = [["vnnlib", "VNN-LIB"], ["torch", "Image classifier"], ["catalog", "Example"]];
+
+const VERDICT_OPTIONS: [Verdict, string][] = [
   ["certified", "Certified"], ["falsified", "Falsified"], ["unknown", "Unknown"], ["timeout", "Timeout"],
   ["failed", "Failed (no verdict)"], ["running", "Running"], ["none", "Not run"],
 ];
-export const RUN_TYPE_OPTIONS: [RunType, string][] = [["interval", "Verification"], ["bab", "BaB"], ["fuzz", "Fuzzing"]];
+const RUN_TYPE_OPTIONS: [RunType, string][] = [["interval", "Verification"], ["bab", "BaB"], ["fuzz", "Fuzzing"]];
 export const FILTER_TITLES: Record<FilterKey, string> = { type: "Type", verdict: "Verdict", runType: "Run type" };
-const OPTIONS: { [K in FilterKey]: [ModelFilter[K][number], string][] } = {
+// Filter groups in display order.
+export const FILTER_OPTIONS: { [K in FilterKey]: [ModelFilter[K][number], string][] } = {
   type: TYPE_OPTIONS, verdict: VERDICT_OPTIONS, runType: RUN_TYPE_OPTIONS,
 };
 
 export function valueLabel(key: FilterKey, value: string): string {
-  return (OPTIONS[key] as [string, string][]).find(([v]) => v === value)?.[1] ?? value;
+  return (FILTER_OPTIONS[key] as [string, string][]).find(([v]) => v === value)?.[1] ?? value;
 }
 
 // Latest workbench run per run type, else the catalog's recorded native result.
@@ -50,7 +54,7 @@ export function latestResults(m: ModelSummary, runs: readonly RunOut[]): Result[
 
 // Run type narrows the results the verdict must match; "Not run" matches a model with none.
 export function matchesFilter(m: ModelSummary, runs: readonly RunOut[], f: ModelFilter): boolean {
-  if (f.type.length > 0 && !f.type.includes(m.source ?? "catalog")) return false;
+  if (f.type.length > 0 && !f.type.includes(sourceOf(m))) return false;
   const rs = latestResults(m, runs).filter((r) => f.runType.length === 0 || (f.runType as string[]).includes(r.method));
   if (f.verdict.length === 0) return f.runType.length === 0 || rs.length > 0;
   return (f.verdict.includes("none") && rs.length === 0) || rs.some((r) => f.verdict.includes(r.verdict));
@@ -63,7 +67,7 @@ export function toggle(f: ModelFilter, key: FilterKey, value: string): ModelFilt
 
 // Selected [filter, value] pairs in display order
 export function selected(f: ModelFilter): [FilterKey, string][] {
-  return (Object.keys(OPTIONS) as FilterKey[]).flatMap((key) => (OPTIONS[key] as [string, string][])
+  return (Object.keys(FILTER_OPTIONS) as FilterKey[]).flatMap((key) => (FILTER_OPTIONS[key] as [string, string][])
     .filter(([v]) => (f[key] as string[]).includes(v)).map(([v]): [FilterKey, string] => [key, v]));
 }
 
@@ -72,7 +76,7 @@ export function available(models: readonly ModelSummary[], runs: readonly RunOut
   const seen = new Set<string>();
   for (const m of models) {
     const rs = latestResults(m, runs);
-    seen.add(`type:${m.source ?? "catalog"}`);
+    seen.add(`type:${sourceOf(m)}`);
     if (rs.length === 0) seen.add("verdict:none");
     for (const r of rs) seen.add(`verdict:${r.verdict}`).add(`runType:${r.method}`);
   }
@@ -82,13 +86,6 @@ export function available(models: readonly ModelSummary[], runs: readonly RunOut
     type: keep("type", TYPE_OPTIONS), verdict: keep("verdict", VERDICT_OPTIONS), runType: keep("runType", RUN_TYPE_OPTIONS),
   };
 }
-
-// The selected values that apply in a scope.
-export const within = (f: ModelFilter, scope: ModelFilter): ModelFilter => ({
-  type: f.type.filter((v) => scope.type.includes(v)),
-  verdict: f.verdict.filter((v) => scope.verdict.includes(v)),
-  runType: f.runType.filter((v) => scope.runType.includes(v)),
-});
 
 export type ModelQuery = { text: string; facets: ModelFilter };
 export const NO_QUERY: ModelQuery = { text: "", facets: NO_FILTER };

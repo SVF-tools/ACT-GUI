@@ -26,7 +26,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
   {
     target: "models",
     title: "2 · Your models",
-    body: "The model you just loaded is now active. Examples lists ACT example networks and Library your model snapshots, newest first, each with its latest verdicts. Select one later to switch.",
+    body: "The model you just loaded is now active. Library lists your model snapshots, newest first, then ACT's example networks, each with its latest verdicts. Select one later to switch.",
   },
   {
     target: "network",

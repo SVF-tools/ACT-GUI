@@ -37,7 +37,7 @@ import { useBabTree } from "./bab/hooks";
 
 const TABS = ["Neuron", "Engine", "Records", "Assistant"] as const;
 type Tab = (typeof TABS)[number];
-const SIDE_TABS = ["Build", "Examples", "Library"] as const;
+const SIDE_TABS = ["Build", "Library"] as const;
 export function App() {
   const [sel, dispatch] = useReducer(selectionReducer, initialSelection);
   const [mode, setMode] = useState<ModeId>(defaultMode);
@@ -134,7 +134,7 @@ export function App() {
         <div className="panelbody" role="tabpanel">
           {side === "Build"
             ? <div data-tour="load"><LoadPanel current={current} onLoaded={(m) => selectModel(m.model_id)} /></div>
-            : <ModelList models={models} library={side === "Library"} runs={runs.data?.runs ?? []} current={sel.modelId}
+            : <ModelList models={models} runs={runs.data?.runs ?? []} current={sel.modelId}
                 onSelect={selectModel} query={modelQuery} onQuery={setModelQuery} />}
         </div>
       </aside>
